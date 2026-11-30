@@ -141,6 +141,8 @@ describe("Docker sandbox self-check", () => {
       "SYS_ADMIN",
       "--cap-add",
       "NET_ADMIN",
+      "--cap-add",
+      "SYS_CHROOT",
       "--security-opt",
       "no-new-privileges",
       "--security-opt",
@@ -207,6 +209,8 @@ describe("buildDockerRunArgs", () => {
       "SYS_ADMIN",
       "--cap-add",
       "NET_ADMIN",
+      "--cap-add",
+      "SYS_CHROOT",
       "--security-opt",
       "no-new-privileges",
       "--security-opt",
@@ -263,7 +267,7 @@ describe("writeGeneratedDockerfile", () => {
     expect(dockerfilePath).toBe(path.join(buildDir, "Dockerfile"));
     expect(contents).toContain("FROM node:26-alpine");
     expect(contents).toContain(
-      "apk add --no-cache bash bubblewrap ca-certificates curl findutils git grep jq py3-pip python3 ripgrep socat unzip zstd",
+      "apk add --no-cache bash bubblewrap ca-certificates curl findutils git grep iproute2 jq nftables openssl py3-pip python3 ripgrep socat unzip zstd",
     );
     expect(contents).toContain("ln -sf /usr/bin/python3 /usr/local/bin/python");
     expect(contents).toContain("ln -sf /usr/bin/pip3 /usr/local/bin/pip");

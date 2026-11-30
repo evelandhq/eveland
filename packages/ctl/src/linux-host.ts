@@ -22,12 +22,43 @@ export const HOST_APT_PACKAGES = [
   "findutils",
   "git",
   "grep",
+  // A sandbox under an allow-list network policy: `ip` and `nft` hand its
+  // traffic to the provider's gateway, and `openssl` issues the certificates
+  // a domain's rules are applied under.
+  "iproute2",
   "jq",
+  "nftables",
+  "openssl",
   "python-is-python3",
   "python3",
   "python3-pip",
   "ripgrep",
   "unzip",
+  "zstd",
+];
+
+// The same toolchain by its dnf names (Amazon Linux 2023, Fedora, RHEL).
+// curl is left out: Amazon Linux ships curl-minimal, which provides the
+// command and conflicts with the full package. Docker is left out too: the
+// distribution's repositories carry no Compose v2 to install beside it, so a
+// dnf host brings its own and is verified like any other.
+export const HOST_DNF_PACKAGES = [
+  "bash",
+  "bubblewrap",
+  "ca-certificates",
+  "findutils",
+  "git",
+  "grep",
+  "iproute",
+  "jq",
+  "nftables",
+  "openssl",
+  "procps-ng",
+  "python3",
+  "python3-pip",
+  "ripgrep",
+  "unzip",
+  "util-linux",
   "zstd",
 ];
 
@@ -52,6 +83,9 @@ export const HOST_REQUIRED_COMMANDS = [
   "unzip",
   "zstd",
   "bwrap",
+  "ip",
+  "nft",
+  "openssl",
 ];
 
 // The bwrap AppArmor profile: Ubuntu restricts unprivileged user namespaces and ships no profile for
@@ -217,8 +251,9 @@ export async function provisionLinuxHost(deps: LinuxHostDeps): Promise<void> {
     return;
   }
 
-  // 1. The sandbox toolchain. apt hosts install the documented package list;
-  // anything else must already have the commands and merely gets verified.
+  // 1. The sandbox toolchain. apt hosts install the documented package list
+  // and Docker with it. dnf hosts install the toolchain; they and every other
+  // host must already have the rest, which is then verified.
   if (await commandExists(deps, "apt-get")) {
     deps.stdout("Provisioning the sandbox toolchain (apt)...");
     const aptEnv = { ...deps.env, DEBIAN_FRONTEND: "noninteractive" };
@@ -244,6 +279,16 @@ export async function provisionLinuxHost(deps: LinuxHostDeps): Promise<void> {
       }
     }
   } else {
+    if (await commandExists(deps, "dnf")) {
+      deps.stdout("Provisioning the sandbox toolchain (dnf)...");
+      const install = await deps.streamCommand(["dnf", "install", "-y", ...HOST_DNF_PACKAGES], {
+        cwd: deps.repoRootDir,
+        env: deps.env,
+      });
+      if (install !== 0) {
+        throw new Error("dnf install of the sandbox toolchain failed; see the output above.");
+      }
+    }
     const missing: string[] = [];
     for (const command of HOST_REQUIRED_COMMANDS) {
       if (!(await commandExists(deps, command))) missing.push(command);

@@ -67,11 +67,17 @@ export const platformOptions = {
   maxOutputBytes: Number(process.env.EVELAND_SANDBOX_MAX_OUTPUT_BYTES ?? "16777216"),
 };
 
-/** A bwrap environment carrying only the authored preparation, if any. */
-export function platformEnvironment(prepare) {
+/**
+ * A bwrap environment carrying what eve acts on whatever the provider: the
+ * authored preparation, and how long an idle sandbox keeps running.
+ */
+export function platformEnvironment(authored) {
+  const prepare = authored?.prepare;
+  const idleTimeoutMs = authored?.idleTimeoutMs;
   return BwrapSandbox.environment({
     ...platformOptions,
     ...(typeof prepare === "function" ? { prepare } : {}),
+    ...(idleTimeoutMs === undefined ? {} : { idleTimeoutMs }),
   });
 }
 `;
@@ -81,7 +87,8 @@ export function platformEnvironment(prepare) {
  * A stand-in for one eve sandbox entry point: eve's own exports, with the
  * built-in provider shadowed by one whose factories all return the platform
  * environment. Provider-specific options such as an image or a Dockerfile
- * have no bwrap meaning and are dropped; `prepare` is kept.
+ * have no bwrap meaning and are dropped; `prepare` and `idleTimeoutMs`, which
+ * eve handles itself for every provider, are kept.
  */
 export function buildSandboxShimModule(
   entryPoint: ShimmedSandboxEntryPoint,
@@ -91,8 +98,8 @@ export function buildSandboxShimModule(
   const methods = factories
     .map((factory) =>
       factory === "image"
-        ? `  image: (_reference, options) => platformEnvironment(options?.prepare),`
-        : `  ${factory}: (options) => platformEnvironment(options?.prepare),`,
+        ? `  image: (_reference, options) => platformEnvironment(options),`
+        : `  ${factory}: (options) => platformEnvironment(options),`,
     )
     .join("\n");
   return `${generatedMarker} Do not edit.

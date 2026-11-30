@@ -65,6 +65,8 @@ Built-in Eve tools for code execution and file inspection (`bash`, `read_file`, 
 
 - **Native compatibility**: Eveland injects the bubblewrap sandbox provider into compiled releases while preserving the project's own sandbox setup — the environment's `prepare`, the `defineSandbox()` selector, and the workspace seeds (`agent/sandbox/workspace/**`). The build fails if any sandbox was prepared by a provider other than bwrap; see [Eve compatibility](/docs/reference/eve-compatibility).
 - **Command limits**: `EVELAND_SANDBOX_RUN_TIMEOUT_MS` and `EVELAND_SANDBOX_MAX_OUTPUT_BYTES` bound every sandboxed command, including a long-running process an agent starts with `spawn()`. A command that reaches either limit has its process group killed.
+- **One sandbox per session**: A session's commands share one `/tmp` and process table, so a command can leave a process running in the background. Those processes end when the session goes idle or ends and when the Deployment stops, scale-to-zero included.
+- **Network policy**: A sandbox's network is open, closed, or an allow-list of domains and address ranges enforced on the host, which needs `nft`, `ip`, and `openssl` there. See [Agent sandbox](/docs/agents/sandbox#4-network).
 - **Session workspace isolation**: Each persistent conversation retains its own isolated `/workspace` directory. Redeployments or cold starts preserve existing session workspaces without data loss.
 
 ---

@@ -25,8 +25,46 @@ describe("buildPlatformSandboxModule", () => {
     ]) {
       expect(source).toContain(`process.env.${variable}`);
     }
-    expect(source).toContain("export function platformEnvironment(prepare)");
+    expect(source).toContain("export function platformEnvironment(authored)");
     expect(source).toContain("export const platformOptions = {");
+  });
+
+  /**
+   * The provider is the platform's, so its options are too. What survives
+   * from the authored environment is what eve itself acts on whatever the
+   * provider: the preparation, and how long an idle sandbox keeps running.
+   */
+  test("keeps the authored preparation and idle timeout, and nothing provider-specific", async () => {
+    const source = buildPlatformSandboxModule(MARKER).replace(
+      /^import .*$/m,
+      "const BwrapSandbox = { environment: (options) => options };",
+    );
+    const platform = (await import(
+      /* @vite-ignore */ `data:text/javascript,${encodeURIComponent(source)}`
+    )) as {
+      platformOptions: Record<string, unknown>;
+      platformEnvironment(authored?: unknown): Record<string, unknown>;
+    };
+    const prepare = () => {};
+
+    expect(
+      platform.platformEnvironment({
+        prepare,
+        idleTimeoutMs: 0,
+        image: "ghcr.io/acme/agent",
+        env: { APP_MODE: "agent" },
+        runTimeoutMs: 1,
+      }),
+    ).toEqual({ ...platform.platformOptions, prepare, idleTimeoutMs: 0 });
+    // `false` keeps a sandbox running; it is a value, not an absent option.
+    expect(platform.platformEnvironment({ idleTimeoutMs: false })).toEqual({
+      ...platform.platformOptions,
+      idleTimeoutMs: false,
+    });
+    expect(platform.platformEnvironment()).toEqual(platform.platformOptions);
+    expect(platform.platformEnvironment({ prepare: "not a function" })).toEqual(
+      platform.platformOptions,
+    );
   });
 });
 
@@ -43,15 +81,13 @@ describe("buildSandboxShimModule", () => {
       for (const factory of factories) {
         expect(source).toContain(`${factory}: (`);
       }
-      expect(source.match(/platformEnvironment\(options\?\.prepare\)/g)).toHaveLength(
-        factories.length,
-      );
+      expect(source.match(/platformEnvironment\(options\)/g)).toHaveLength(factories.length);
     },
   );
 
   test("keeps an image factory's options argument in second position", () => {
     expect(buildSandboxShimModule("docker", MARKER)).toContain(
-      "image: (_reference, options) => platformEnvironment(options?.prepare),",
+      "image: (_reference, options) => platformEnvironment(options),",
     );
   });
 });

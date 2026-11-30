@@ -92,6 +92,10 @@ const defaultMemoryMax = "2G";
 const defaultCpuQuota = "200%";
 const defaultTasksMax = 512;
 
+// The Agent is root in its container, and bwrap gives root no user namespace,
+// so the sandbox works with the container's own capabilities: SYS_ADMIN to
+// make its namespaces, and SYS_CHROOT beside it for a command to join the
+// mount namespace of the sandbox its session already has.
 const DOCKER_BWRAP_SECURITY_ARGS = [
   "--cap-drop",
   "ALL",
@@ -99,6 +103,8 @@ const DOCKER_BWRAP_SECURITY_ARGS = [
   "SYS_ADMIN",
   "--cap-add",
   "NET_ADMIN",
+  "--cap-add",
+  "SYS_CHROOT",
   "--security-opt",
   "no-new-privileges",
   "--security-opt",
@@ -312,7 +318,7 @@ export async function verifyDockerSandbox(imageTag: string): Promise<void> {
     throw new Error(
       "Docker sandbox self-check failed: the built Agent image could not execute the injected bwrap " +
         "TypeScript probe under the local deployment permissions. Ensure the Docker engine supports " +
-        "SYS_ADMIN/NET_ADMIN capabilities and seccomp=unconfined. Captured output (exit=" +
+        "SYS_ADMIN/NET_ADMIN/SYS_CHROOT capabilities and seccomp=unconfined. Captured output (exit=" +
         (result.exitCode ?? "unknown") +
         "):\n" +
         output,

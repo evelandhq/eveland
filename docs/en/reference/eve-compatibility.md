@@ -25,7 +25,7 @@ Nothing after the build re-checks the version: every Release is inside the windo
 | Eve, in Agent projects                          | `>=1.0.0 <1.6.0`, verified `1.5.0`   |
 | `eveland` SDK, in Agent projects                | peer dependency `eve >=1.0.0 <2.0.0` |
 | Workflow World, injected into every new Release | `@evelandhq/workflow-world@2.0.0`    |
-| Sandbox, run by the worker                      | `@evelandhq/sandbox-bwrap` `^1.0.0`  |
+| Sandbox, run by the worker                      | `@evelandhq/sandbox-bwrap` `^2.0.1`  |
 
 ## Protocol baseline
 
@@ -42,7 +42,7 @@ These are the Eve surfaces Eveland reads. The architecture tests assert them aga
 Notes for Agent authors:
 
 - `localDev()` admits nothing under `eve start`; authenticate deployed Agents with `evelandIdentity()`, `httpBasic()`, or OIDC.
-- Eveland injects its bwrap sandbox into every Release. An authored sandbox module keeps its `prepare` and selector, but every built-in provider builds the bwrap environment, so provider-specific options such as images and Dockerfiles are ignored. Eve 1.1 added the standard sandbox option `idleTimeoutMs`; when Eveland substitutes its bwrap sandbox it keeps only `prepare`, and the bwrap provider does not stop idle sandboxes, so `idleTimeoutMs` has no effect on Eveland.
+- Eveland injects its bwrap sandbox into every Release. An authored sandbox module keeps its `prepare` and selector, but every built-in provider builds the bwrap environment, so provider-specific options such as images and Dockerfiles are ignored. Eve 1.1 added the standard sandbox option `idleTimeoutMs`; Eveland keeps it along with `prepare`, and the bwrap provider stops an idle session's sandbox processes while keeping its `/workspace`.
 - `chatgpt()` models are local-only: there is no Codex sign-in inside a deployment. Use an AI Gateway or a server-authenticated model.
 - A prebuilt Extension must be built against Eve 1.x.
 - Eveland sets `EVE_TELEMETRY_DISABLED` for every build and Deployment it runs.

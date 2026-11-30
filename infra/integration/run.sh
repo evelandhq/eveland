@@ -57,7 +57,7 @@ limactl shell "$VM" -- sudo bash -c '
   # Lima provisions only when the VM is first created. Keep reused guests on
   # the current platform-owned toolchain baseline before pnpm or the worker
   # preflight can fail on a tool added after that guest was created.
-  apt-get install -y apparmor bash bubblewrap ca-certificates curl docker.io findutils git grep jq openssl postgresql python-is-python3 python3 python3-pip ripgrep unzip zstd
+  apt-get install -y apparmor bash bubblewrap ca-certificates curl docker.io findutils git grep iproute2 jq nftables openssl postgresql python-is-python3 python3 python3-pip ripgrep unzip zstd
 
   systemctl start postgresql
   sudo -u postgres createuser --createdb eveland 2>/dev/null || true
