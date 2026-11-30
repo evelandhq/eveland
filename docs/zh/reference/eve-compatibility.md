@@ -25,7 +25,7 @@ Eveland 托管 Eve `>=1.0.0 <1.6.0`，已验证版本为 `1.5.0`。整个 1.x �
 | Agent 项目中的 Eve                   | `>=1.0.0 <1.6.0`，已验证 `1.5.0`    |
 | Agent 项目中的 `eveland` SDK         | peer 依赖 `eve >=1.0.0 <2.0.0`      |
 | 注入每个新 Release 的 Workflow World | `@evelandhq/workflow-world@2.0.0`   |
-| Worker 运行的沙箱                    | `@evelandhq/sandbox-bwrap` `^1.0.0` |
+| Worker 运行的沙箱                    | `@evelandhq/sandbox-bwrap` `^2.0.1` |
 
 ## 协议基线
 
@@ -42,7 +42,7 @@ Eveland 托管 Eve `>=1.0.0 <1.6.0`，已验证版本为 `1.5.0`。整个 1.x �
 面向 Agent 作者的说明：
 
 - `localDev()` 在 `eve start` 下不放行任何请求；已部署的 Agent 请使用 `evelandIdentity()`、`httpBasic()` 或 OIDC 认证。
-- Eveland 会向每个 Release 注入 bwrap 沙箱。作者编写的沙箱模块保留其 `prepare` 和选择器，但每个内置 Provider 都会构建 bwrap 环境，因此镜像、Dockerfile 等 Provider 专属选项会被忽略。Eve 1.1 新增了标准沙箱选项 `idleTimeoutMs`；Eveland 替换为 bwrap 沙箱时只保留 `prepare`，且 bwrap Provider 不会停止空闲沙箱，所以 `idleTimeoutMs` 对 Eveland 没有效果。
+- Eveland 会向每个 Release 注入 bwrap 沙箱。作者编写的沙箱模块保留其 `prepare` 和选择器，但每个内置 Provider 都会构建 bwrap 环境，因此镜像、Dockerfile 等 Provider 专属选项会被忽略。Eve 1.1 新增了标准沙箱选项 `idleTimeoutMs`；Eveland 会连同 `prepare` 一起保留它，bwrap Provider 会停止空闲会话的沙箱进程并保留其 `/workspace`。
 - `chatgpt()` 模型只能在本地使用：部署环境中没有 Codex 登录。请使用 AI Gateway 或服务端认证的模型。
 - 预构建的 Extension 必须针对 Eve 1.x 构建。
 - Eveland 为它运行的每次构建和每个 Deployment 设置 `EVE_TELEMETRY_DISABLED`。

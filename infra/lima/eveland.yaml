@@ -19,7 +19,7 @@ provision:
       set -eux
       export DEBIAN_FRONTEND=noninteractive
       apt-get update
-      apt-get install -y apparmor bash bubblewrap ca-certificates curl findutils git grep jq python-is-python3 python3 python3-pip ripgrep unzip zstd
+      apt-get install -y apparmor bash bubblewrap ca-certificates curl findutils git grep iproute2 jq nftables openssl python-is-python3 python3 python3-pip ripgrep unzip zstd
       curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
       apt-get install -y nodejs
       # Node 25+ does not bundle corepack.

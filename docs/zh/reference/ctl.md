@@ -77,6 +77,7 @@ eveland-ctl dispatcher-lock --terminate --yes             # 宿主机崩溃后�
 `eveland-ctl doctor` 命令对宿主机执行全方位健康巡检，核心检查项包括：
 
 - **基础依赖**：Node.js、pnpm、Docker/Compose 以及 `unzip`、`bwrap` 工具链。
+- **沙箱网络工具**（Linux）：`nft`、`ip` 和 `openssl`，沙箱网络白名单需要它们。缺少时只给警告而不判失败：只有使用白名单的 Agent 会受影响。
 - **环境配置**：检查 `eveland.env` 必填项、生产环境禁用开发占位密钥（`eveland-dev-*`）。
 - **端口安全**：核查平台端口（`17300`–`17314`）是否被外部进程冲突占用，确认数据库回环端口未被非法暴露至公网。
 - **数据库一致性**：校验 `DATABASE_URL` 连通性，读取迁移账本确认当前架构处于最新状态。

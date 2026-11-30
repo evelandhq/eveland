@@ -305,8 +305,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/platform-observability
       '@evelandhq/sandbox-bwrap':
-        specifier: ^1.0.0
-        version: 1.0.0(eve@1.5.0(@opentelemetry/api@1.9.1)(ai@7.0.172(zod@4.6.7))(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(vite@7.3.8(@types/node@26.6.6)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.16.9)(tsx@4.23.15)(yaml@2.9.1)))
+        specifier: ^2.0.1
+        version: 2.0.1(eve@1.5.0(@opentelemetry/api@1.9.1)(ai@7.0.172(zod@4.6.7))(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(vite@7.3.8(@types/node@26.6.6)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.16.9)(tsx@4.23.15)(yaml@2.9.1)))
       '@evelandhq/workflow-world':
         specifier: ^2.0.0
         version: 2.0.0(@electric-sql/pglite@0.5.8)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(kysely@0.29.6)(postgres@3.4.9)(typescript@6.0.3)
@@ -1569,8 +1569,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@evelandhq/sandbox-bwrap@1.0.0':
-    resolution: {integrity: sha512-ZF4/j9VNSY7Dw8NmZwQk1WtQeRuUbJ7y06PE5PH8bSuRcpzkjl0NiOr1Urgnffw16GgaDEtXu8wR7Zuq0Fe4gQ==}
+  '@evelandhq/sandbox-bwrap@2.0.1':
+    resolution: {integrity: sha512-OBIdeoGW/QylnUwIN+jCaNiBj+bTgHrgGv0gUiurEWnv/NdIbc9i5iuVM8bLRCd4hP/jYxMX+NFgnSaF9wZTqg==}
     engines: {node: '>=24.0.0'}
     peerDependencies:
       eve: '>=1.0.0 <2.0.0-0'
@@ -7644,7 +7644,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@evelandhq/sandbox-bwrap@1.0.0(eve@1.5.0(@opentelemetry/api@1.9.1)(ai@7.0.172(zod@4.6.7))(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(vite@7.3.8(@types/node@26.6.6)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.16.9)(tsx@4.23.15)(yaml@2.9.1)))':
+  '@evelandhq/sandbox-bwrap@2.0.1(eve@1.5.0(@opentelemetry/api@1.9.1)(ai@7.0.172(zod@4.6.7))(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(vite@7.3.8(@types/node@26.6.6)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.16.9)(tsx@4.23.15)(yaml@2.9.1)))':
     dependencies:
       eve: 1.5.0(@opentelemetry/api@1.9.1)(ai@7.0.172(zod@4.6.7))(next@16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(vite@7.3.8(@types/node@26.6.6)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.16.9)(tsx@4.23.15)(yaml@2.9.1))
 

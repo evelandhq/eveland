@@ -463,6 +463,11 @@ Reference: `docs/en/operations/runtime.md`; rationale in
   the Agent builds on it, preserving the authored sandbox preparation, selector,
   and `agent/sandbox/workspace/**` seeds; a Release in which a sandbox escapes the
   injection is refused at build time.
+- A session's commands share one sandbox: they see the same `/tmp` and process
+  table, and a process a command leaves running ends when the session goes idle
+  or ends, or its Deployment stops. A sandbox's network is open, closed, or an
+  allow-list of domains and address ranges enforced on the host, where a rule
+  can set a request header whose value never enters the sandbox.
 - A session's `/workspace` lives outside the Release directory and survives
   redeploys and restarts; workspace templates are isolated per Release. After a
   build, the sandbox and the platform command baseline are self-checked under the

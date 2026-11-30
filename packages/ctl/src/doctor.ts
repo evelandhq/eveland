@@ -193,6 +193,29 @@ export async function collectDoctorChecks(deps: DoctorDeps): Promise<CheckResult
     );
   }
 
+  // What a sandbox's network policy runs on the host. Optional: a sandbox
+  // under "allow-all" or "deny-all" needs none of it.
+  if (deps.platform === "linux") {
+    const missing: string[] = [];
+    for (const tool of ["nft", "ip", "openssl"]) {
+      const found = await deps.execCommand(["sh", "-c", `command -v ${tool}`], {
+        cwd: deps.repoRootDir,
+      });
+      if (found.code !== 0) missing.push(tool);
+    }
+    if (missing.length === 0) {
+      add("sandbox-network", "ok", "nft, ip, and openssl present");
+    } else {
+      add(
+        "sandbox-network",
+        "warn",
+        `${missing.join(", ")} not found. A sandbox network policy that allows listed domains needs ` +
+          "nft and ip, and one with rules on a domain also needs openssl; such a policy is refused " +
+          "until they are installed (nftables, iproute2 or iproute, openssl).",
+      );
+    }
+  }
+
   // Configuration file.
   if (!deps.envFile) {
     add(

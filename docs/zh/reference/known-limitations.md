@@ -14,7 +14,8 @@ Eveland 托管标准的单 Agent Eve 项目。本页列出它不支持的内容�
 | 需要安装系统软件包的扩展，例如 `@eve/agent-browser`、`agent-desktop`、`computer-use` | 它们首次使用时用 `apt`/`dnf` 加 `sudo` 安装 Chromium 或桌面工具。沙箱根文件系统只读、命令以非特权用户运行，因此安装会在运行时失败。                             |
 | 由 Extension 自带、在辅助文件中构建、或来自自定义 provider 的沙箱                    | 构建失败。所有沙箱都运行在平台的 bubblewrap provider 上，见 [Agent 沙箱](/zh/docs/agents/sandbox)。                                                             |
 | 单文件子 Agent（`subagents/<name>.ts`），无论属于项目还是 Extension                  | 构建失败：eve 给每个单文件子 Agent 分配自己的默认沙箱，平台没有可以替换的槽位。请改为目录式子 Agent（`subagents/<name>/agent.ts`）。                            |
-| 域名级或改写请求头的沙箱网络策略                                                     | 被拒绝。沙箱网络只有 `"allow-all"`（默认）和 `"deny-all"` 两种。因此设置了 `github` 的 eve git 扩展也不可用，它需要改写请求头的网络策略。                       |
+| 转发请求的沙箱网络规则（`forwardURL`）                                               | 被拒绝。白名单可以为域名设置请求头，但不能把它的请求转发到别处，见 [Agent 沙箱](/zh/docs/agents/sandbox#4-网络)。                                               |
+| 设置了 `github` 的 eve git 扩展                                                      | 不支持：eve 通过 Vercel Connect 为该选项获取 GitHub token，而 Eveland 不提供 Vercel Connect。                                                                   |
 | 工具需要沙箱的 keyed `invokeTool` 调用（`toolSessions`）                             | 不支持：eve 从不结束这些沙箱，平台的 provider 也没有为它们设保留上限。                                                                                          |
 | Workflow 限流（`eve/experimental/workflow` 的 `rateLimit`，Eve 1.5）                 | 调用在运行时抛错：它需要 spec 10 的 Workflow 运行，而共享 Workflow World 创建的是 spec 9 的运行。                                                               |
 | eve evals                                                                            | Eveland 没有 evals 集成。请在本地运行 `eve eval`，或用 `eve eval --url` 指向某个 Deployment 的预览 URL。                                                        |
@@ -28,7 +29,7 @@ Eveland 托管标准的单 Agent Eve 项目。本页列出它不支持的内容�
 ### 沙箱命令
 
 - `EVELAND_SANDBOX_RUN_TIMEOUT_MS`（默认 10 分钟）和 `EVELAND_SANDBOX_MAX_OUTPUT_BYTES`（默认 16 MiB）约束每一条沙箱命令，包括 Agent 用 `spawn()` 启动的长时运行进程，例如开发服务器或文件监视器。到达任一上限时，该命令的进程组会被杀掉。如果你的 Agent 运行这类进程，请让运维调高上限；它对实例上的所有 Deployment 生效。
-- eve 的 `bash` 工具无法把长命令转入后台：每条命令有自己的 `/tmp`，任何进程都不会比启动它的命令活得更久。工具会等待命令结束，最长到运行超时。
+- 命令返回后留下的进程（例如 eve 的 `bash` 工具转入后台的任务）不受这两个上限约束。它们在会话空闲或结束时终止，也会在 Deployment 停止时终止，包括缩容到零。
 - 根文件系统只读，命令以非特权用户运行，因此 `apt-get`、`sudo` 和 eve 的 `installCodeTooling` 会失败。宿主机已安装的工具可以使用，例如 `git`（包括 https）、`node`、`python3`。
 
 ### 回调 URL

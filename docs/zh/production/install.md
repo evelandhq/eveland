@@ -10,7 +10,7 @@ description: 使用官方安装脚本与 eveland-ctl，一条命令完成 Evelan
 - **一台带 systemd 的 Linux 服务器**，且拥有 root 权限（我们以 Ubuntu 24.04 LTS 为准测试）。建议从 4 vCPU、8 GB 内存起步，容量规划见[资源规划](/zh/docs/operations/capacity)。
 - **一个你能解析的域名**：控制台一个（如 `console.example.com`），Agent 一个泛域名（如 `*.agents.example.com`）。安装本身不需要 DNS，域名可以之后再配。
 
-其余的一切——Node、pnpm、Docker、沙箱工具链、系统用户——都由安装脚本负责。
+其余的一切——Node、pnpm、Docker、沙箱工具链、系统用户——都由安装脚本负责。沙箱工具链通过 `apt` 或 `dnf` 安装；两者都没有的宿主机上，脚本会检查所需命令是否存在，并列出缺少的命令。
 
 _macOS 也可以装，适合在本机试用：同样的命令去掉 `sudo`，会安装到 `~/.eveland`。生产环境请用 Linux。_
 

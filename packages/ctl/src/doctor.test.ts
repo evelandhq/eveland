@@ -313,6 +313,40 @@ describe("collectDoctorChecks", () => {
     expect(byName(checks, "unzip")?.status).toBe("warn");
   });
 
+  /**
+   * An allow-list network policy runs `nft` and `ip` on the host, and a
+   * domain's rules need `openssl`. A sandbox that uses neither runs without
+   * them, so their absence is worth saying and not worth failing on.
+   */
+  test("on Linux, missing network-policy tools are a warning that names them", async () => {
+    const withTools = await collectDoctorChecks(makeDeps({ platform: "linux" }));
+    expect(byName(withTools, "sandbox-network")?.status).toBe("ok");
+
+    const without = await collectDoctorChecks(
+      makeDeps({
+        platform: "linux",
+        execCommand: async (argv) => {
+          if (argv[0] === "sh" && /command -v (nft|openssl)$/.test(argv[2] ?? "")) {
+            return { code: 1, output: "" };
+          }
+          if (argv[0] === "unzip") return { code: 0, output: "UnZip 6.00 ... Info-ZIP.\n" };
+          if (argv[0] === "pnpm") return { code: 0, output: "11.7.0\n" };
+          if (argv[0] === "docker" && argv[1] === "info") return { code: 0, output: "27.0\n" };
+          return { code: 0, output: "" };
+        },
+      }),
+    );
+    const check = byName(without, "sandbox-network");
+    expect(check?.status).toBe("warn");
+    // Only what is missing: `ip` was found.
+    expect(check?.detail).toMatch(/^nft, openssl not found\./);
+  });
+
+  test("the network-policy tools are not looked for on macOS, where sandboxes run in Docker", async () => {
+    const checks = await collectDoctorChecks(makeDeps());
+    expect(byName(checks, "sandbox-network")).toBeUndefined();
+  });
+
   test("with the supervisor up, failing health probes are a failure", async () => {
     const checks = await collectDoctorChecks(
       makeDeps({

@@ -77,6 +77,7 @@ Resolving is not cleanup. It hands every quarantined run back to the next dispat
 `eveland-ctl doctor` executes exhaustive host verification, checking:
 
 - **Prerequisites**: Node.js, pnpm, Docker/Compose, `unzip`, and bubblewrap sandboxing utilities.
+- **Sandbox network tools** (Linux): `nft`, `ip`, and `openssl`, which sandbox network allow-lists need. A missing one is a warning, not a failure: only Agents that use an allow-list are affected.
 - **Environment variables**: Validates `eveland.env` required keys, flagging development fallback secrets in production.
 - **Port conflicts**: Verifies that platform ports (`17300`–`17314`) are not held by extraneous processes, ensuring database ports are restricted to loopback.
 - **Database consistency**: Tests `DATABASE_URL` connectivity and inspects schema migration history.

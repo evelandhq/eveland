@@ -64,6 +64,8 @@ Eve 项目内置的代码执行与文件操作工具（`bash`、`read_file`、`w
 
 - **无缝兼容**：平台在发布包中注入 bubblewrap 沙箱 Provider，同时完整保留项目自己的沙箱准备逻辑——Environment 的 `prepare`、`defineSandbox()` Selector 以及工作区初始模板（`agent/sandbox/workspace/**`）。只要有 Sandbox 由 bwrap 以外的 Provider 准备，构建就会失败；详见 [Eve 兼容性](/zh/docs/reference/eve-compatibility)。
 - **命令限制**：`EVELAND_SANDBOX_RUN_TIMEOUT_MS` 与 `EVELAND_SANDBOX_MAX_OUTPUT_BYTES` 约束每条沙箱命令，包括 Agent 用 `spawn()` 启动的长时运行进程。命令触达任一上限时，其进程组会被杀掉。
+- **每个会话一个沙箱**：同一会话的命令共享一个 `/tmp` 和进程表，因此命令可以留下后台进程。这些进程在会话空闲或结束时终止，也会在 Deployment 停止时终止，包括缩容到零。
+- **网络策略**：沙箱网络可以完全开放、完全关闭，或使用在宿主机上执行的域名与地址段白名单，后者需要宿主机上有 `nft`、`ip` 和 `openssl`。见 [Agent 沙箱](/zh/docs/agents/sandbox#4-网络)。
 - **会话工作区隔离**：每个长效会话（Session）独享专属的 `/workspace` 目录。在部署重启、重新发布或冷激活时，同一会话的工作区文件均保持持久存在，不会丢失。
 
 ---

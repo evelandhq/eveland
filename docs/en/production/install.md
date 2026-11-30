@@ -10,7 +10,7 @@ One command installs Eveland. It prepares the host, checks out the newest stable
 - **A Linux server with systemd**, and root on it (Ubuntu 24.04 LTS is what we test). Start with 4 vCPU and 8 GB RAM; see [capacity planning](/docs/operations/capacity) to size it properly.
 - **A domain you control**, for the console (`console.example.com`) and for agents (a wildcard `*.agents.example.com`). DNS is not needed to install — you can point it later.
 
-Everything else — Node, pnpm, Docker, the sandbox toolchain, service users — the installer handles.
+Everything else — Node, pnpm, Docker, the sandbox toolchain, service users — the installer handles. It installs the sandbox toolchain with `apt` or `dnf`; on a host with neither it checks that the commands exist and names the ones that are missing.
 
 _macOS is supported for trying Eveland on a laptop — run the same command without `sudo` and it installs into `~/.eveland`. Production is Linux._
 

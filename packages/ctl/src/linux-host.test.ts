@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import {
   BWRAP_APPARMOR_PROFILE,
   HOST_APT_PACKAGES,
+  HOST_DNF_PACKAGES,
   HOST_SERVICE_ACCOUNTS,
   provisionLinuxHost,
   type LinuxHostDeps,
@@ -14,6 +15,10 @@ import {
 type HarnessOptions = {
   uid?: number;
   hasApt?: boolean;
+  /** A dnf host (Amazon Linux 2023, Fedora, RHEL): no apt-get, `dnf` on PATH. */
+  hasDnf?: boolean;
+  /** Commands a `dnf install` puts on PATH, as the real one would. */
+  dnfProvides?: string[];
   existingCommands?: string[];
   existingUsers?: string[];
   existingPaths?: string[];
@@ -42,7 +47,8 @@ async function makeDeps(options: HarnessOptions = {}) {
   const commands = new Set(options.existingCommands ?? []);
   const broken = new Set(options.brokenCommands ?? []);
   let pnpmVersion = options.pnpmVersion ?? "11.7.0";
-  if (options.hasApt !== false) commands.add("apt-get");
+  if (options.hasDnf) commands.add("dnf");
+  else if (options.hasApt !== false) commands.add("apt-get");
   const users = new Set(options.existingUsers ?? []);
   const paths = new Set(
     options.existingPaths ?? [
@@ -99,6 +105,9 @@ async function makeDeps(options: HarnessOptions = {}) {
     },
     streamCommand: async (argv) => {
       streamCalls.push(argv);
+      if (argv[0] === "dnf" && argv[1] === "install") {
+        for (const command of options.dnfProvides ?? []) commands.add(command);
+      }
       return 0;
     },
     fileExists: async (filePath) => paths.has(filePath) || filePath in written,
@@ -120,6 +129,9 @@ describe("provisionLinuxHost", () => {
 
     expect(harness.streamCalls[0]).toEqual(["apt-get", "update"]);
     expect(harness.streamCalls[1]).toEqual(["apt-get", "install", "-y", ...HOST_APT_PACKAGES]);
+    // What a sandbox's network policy runs on the host: nft and ip to hand
+    // its traffic to the gateway, openssl to issue certificates for rules.
+    expect(HOST_APT_PACKAGES).toEqual(expect.arrayContaining(["iproute2", "nftables", "openssl"]));
 
     expect(harness.written["/etc/apparmor.d/bwrap"]).toBe(BWRAP_APPARMOR_PROFILE);
     expect(harness.execCalls).toContainEqual([
@@ -354,11 +366,58 @@ describe("provisionLinuxHost", () => {
         "unzip",
         "zstd",
         "bwrap",
+        "ip",
+        "nft",
+        "openssl",
         "pnpm",
       ],
       existingUsers: HOST_SERVICE_ACCOUNTS.map((account) => account.user),
     });
     await expect(provisionLinuxHost(harness.deps)).resolves.toBeUndefined();
+    // Nothing is installed on a host whose package manager this does not know.
+    expect(harness.streamCalls).toEqual([]);
+  });
+
+  /**
+   * Amazon Linux 2023 is a dnf host. The sandbox toolchain is installed
+   * there as it is on an apt host; Docker is not, because its repositories
+   * carry no Compose v2 package to install beside it.
+   */
+  test("a dnf host gets the sandbox toolchain installed, then the same verification", async () => {
+    const provided = HOST_REQUIRED_COMMANDS.filter((command) => command !== "docker");
+    const harness = await makeDeps({
+      hasDnf: true,
+      existingCommands: ["docker", "pnpm"],
+      dnfProvides: provided,
+      existingPaths: ["/node-bin/node"],
+    });
+    await provisionLinuxHost(harness.deps);
+
+    expect(harness.streamCalls).toEqual([["dnf", "install", "-y", ...HOST_DNF_PACKAGES]]);
+    expect(HOST_DNF_PACKAGES).toEqual(
+      expect.arrayContaining(["bubblewrap", "iproute", "nftables", "openssl", "python3"]),
+    );
+    // Amazon Linux ships curl-minimal, which the full curl package conflicts with.
+    expect(HOST_DNF_PACKAGES).not.toContain("curl");
+    // No AppArmor on such a host: no profile is written.
+    expect(Object.keys(harness.written)).toEqual([]);
+    expect(harness.execCalls).toContainEqual(["install", "-d", "-m", "0755", "/workspace"]);
+  });
+
+  test("a dnf host without Docker is told what is still missing after the install", async () => {
+    const harness = await makeDeps({
+      hasDnf: true,
+      dnfProvides: HOST_REQUIRED_COMMANDS.filter((command) => command !== "docker"),
+    });
+    await expect(provisionLinuxHost(harness.deps)).rejects.toThrow(
+      /missing required commands: docker\b/,
+    );
+  });
+
+  test("a failed dnf install stops provisioning", async () => {
+    const harness = await makeDeps({ hasDnf: true });
+    harness.deps.streamCommand = async () => 1;
+    await expect(provisionLinuxHost(harness.deps)).rejects.toThrow(/dnf install/);
   });
 
   test("a non-apt host missing commands fails with the complete list", async () => {

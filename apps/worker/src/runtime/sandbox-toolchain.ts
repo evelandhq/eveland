@@ -32,7 +32,13 @@ export const SANDBOX_TOOLCHAIN_APK_PACKAGES = [
   "findutils",
   "git",
   "grep",
+  // A sandbox under an allow-list network policy: `ip` and `nft` hand its
+  // traffic to the provider's gateway, and `openssl` issues the certificates
+  // a domain's rules are applied under.
+  "iproute2",
   "jq",
+  "nftables",
+  "openssl",
   "py3-pip",
   "python3",
   "ripgrep",

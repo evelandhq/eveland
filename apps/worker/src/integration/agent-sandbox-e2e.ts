@@ -175,9 +175,103 @@ async function checkLimits() {
   }
 }
 
+// What the provider's long-lived sandbox and its network boundary need from
+// this host, under the deployment hardening: joining a running sandbox's
+// namespaces, capturing its traffic with ip and nft, and issuing certificates
+// with openssl. The destination is a TLS server in this process, reached by a
+// name only the provider's lookup knows.
+async function checkGeneration() {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, readFileSync } = await import("node:fs");
+  const { createServer } = await import("node:https");
+  const os = await import("node:os");
+
+  const hostAddress = Object.values(os.networkInterfaces())
+    .flat()
+    .find((entry) => entry && entry.family === "IPv4" && !entry.internal)?.address;
+  assert.ok(hostAddress, "the host needs a non-loopback IPv4 address for the network check");
+
+  const allowedName = "allowed.eveland-e2e.test";
+  const deniedName = "denied.eveland-e2e.test";
+  const placeholder = "Bearer e2e-placeholder";
+  const credential = "Bearer e2e-credential-" + process.pid;
+
+  const tlsDir = mkdtempSync(path.join(os.tmpdir(), "e2e-tls-"));
+  execFileSync("openssl", [
+    "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+    "-keyout", path.join(tlsDir, "key.pem"), "-out", path.join(tlsDir, "cert.pem"),
+    "-days", "2", "-subj", "/CN=" + allowedName,
+    "-addext", "subjectAltName=DNS:" + allowedName,
+  ], { stdio: "ignore" });
+  const certificate = readFileSync(path.join(tlsDir, "cert.pem"), "utf8");
+  const server = createServer(
+    { key: readFileSync(path.join(tlsDir, "key.pem")), cert: certificate },
+    (request, response) => response.end("saw:" + (request.headers.authorization ?? "none")),
+  );
+  await new Promise((resolve) => server.listen(0, "0.0.0.0", resolve));
+  const port = server.address().port;
+
+  const provider = createBwrapSandboxProviderDefinition({
+    egressLookup: async (host) => (host === allowedName ? [hostAddress] : []),
+    egressUpstreamRoots: [certificate],
+  });
+  const generation = provider.environment(platform.platformOptions);
+  const storagePath = path.join(cacheDir, "e2e-generation");
+  const artifact = await generation.prepare({
+    storagePath,
+    log: () => {},
+    populate: async () => {},
+    templateKey: () => "e2e-generation",
+  });
+  const generationCtx = { kind: "session", session: { id: "e2e-generation" }, storagePath };
+  const started = await generation.start(generationCtx, undefined, artifact);
+  let live = started.connection;
+  // The program's own address for the name is never used: the provider
+  // connects to the address its lookup returned.
+  const fetchFrom = (name) =>
+    \`curl -sS --max-time 15 --resolve \${name}:\${port}:203.0.113.7 -H 'Authorization: \${placeholder}' https://\${name}:\${port}/\`;
+  try {
+    // A process outlives the command that started it, and later commands see
+    // the same /tmp and process table.
+    const launched = await run(
+      live,
+      "nohup sleep 300 > /dev/null 2>&1 & echo $! > /tmp/e2e-background.pid; echo kept > /workspace/e2e-kept.txt",
+    );
+    assert.equal(launched.exitCode, 0, \`starting a background process failed: \${launched.stderr}\`);
+    const alive = await run(live, 'kill -0 "$(cat /tmp/e2e-background.pid)" && echo background-alive');
+    assert.ok(alive.stdout.includes("background-alive"), \`the background process did not survive: \${alive.stderr}\`);
+
+    // An idle session's processes and /tmp end; its workspace stays.
+    await generation.onSessionIdle(generationCtx, started.state, {});
+    live = await generation.resume(generationCtx, artifact, started.state);
+    const afterIdle = await run(live, "test ! -e /tmp/e2e-background.pid && cat /workspace/e2e-kept.txt");
+    assert.equal(afterIdle.exitCode, 0, \`the idle stop left /tmp behind or lost the workspace: \${afterIdle.stderr}\`);
+    assert.ok(afterIdle.stdout.includes("kept"), \`unexpected stdout: \${afterIdle.stdout}\`);
+
+    // An allow-list reaches the allowed domain and nothing else, and a rule
+    // puts a credential on the request that the sandbox never holds.
+    await live.extensions.setNetworkPolicy({
+      allow: { [allowedName]: [{ transform: [{ headers: { authorization: credential } }] }] },
+    });
+    const allowed = await run(live, fetchFrom(allowedName));
+    assert.equal(allowed.exitCode, 0, \`the allowed domain was not reached: \${allowed.stderr}\`);
+    assert.equal(allowed.stdout, "saw:" + credential, "the rule's header must replace the placeholder");
+    const denied = await run(live, fetchFrom(deniedName));
+    assert.notEqual(denied.exitCode, 0, \`a domain off the allow-list was reached: \${denied.stdout}\`);
+    const leaked = await run(live, \`env | grep -c 'e2e-credential' ; grep -rc 'e2e-credential' /tmp 2>/dev/null | grep -v ':0$' ; true\`);
+    assert.equal(leaked.stdout.trim(), "0", \`the credential is visible inside the sandbox: \${leaked.stdout}\`);
+  } finally {
+    await live.stop();
+    await generation.onSessionEnd(generationCtx, started.state, { reason: "deleted" });
+    server.close();
+  }
+}
+
 let connection;
 if (mode === "limits") {
   await checkLimits();
+} else if (mode === "generation") {
+  await checkGeneration();
 } else if (mode === "seed") {
   const started = await environment.start(ctx, undefined, root.artifact);
   connection = started.connection;
@@ -187,7 +281,7 @@ if (mode === "limits") {
   // the session, not to the Release that first started it.
   connection = await environment.resume(ctx, root.artifact, JSON.parse(await readFile(statePath, "utf8")));
 } else {
-  throw new Error('E2E_CHECK_MODE must be "seed", "verify", or "limits"');
+  throw new Error('E2E_CHECK_MODE must be "seed", "verify", "limits", or "generation"');
 }
 if (connection) try {
   if (mode === "seed") {
@@ -230,7 +324,7 @@ function buildCheckArgs(input: {
   releaseDir: string;
   cacheDir: string;
   scriptPath: string;
-  mode: "seed" | "verify" | "limits";
+  mode: "seed" | "verify" | "limits" | "generation";
 }): string[] {
   const dynamicUser = resolveSystemdDeploymentUser(
     `eveland-sandbox-check-${process.pid}-${input.mode}`,
@@ -268,7 +362,7 @@ function buildCheckArgs(input: {
 async function runDeterministicCheck(input: {
   releaseDir: string;
   cacheDir: string;
-  mode: "seed" | "verify" | "limits";
+  mode: "seed" | "verify" | "limits" | "generation";
 }): Promise<void> {
   const scriptPath = path.join(input.releaseDir, ".eveland", "e2e-check.mjs");
   await mkdir(path.dirname(scriptPath), { recursive: true });
@@ -652,6 +746,17 @@ try {
     mode: "limits",
   });
   console.log("SANDBOX LIMITS OK timeout=2000ms output=4096B");
+
+  // --- A4: what the provider's long-lived sandbox needs from this host works
+  // under the deployment hardening: a background process outlives its
+  // command, an idle stop ends it and keeps the workspace, and an allow-list
+  // with a rule reaches one domain with a credential the sandbox never holds.
+  await runDeterministicCheck({
+    releaseDir: releaseDir1,
+    cacheDir: projectCacheDir,
+    mode: "generation",
+  });
+  console.log("SANDBOX GENERATION OK background idle allow-list rule");
 
   // --- C: required live agent turn over HTTP -- the only proof that eve's
   // deployed runtime (not just the injected modules in isolation) runs the
