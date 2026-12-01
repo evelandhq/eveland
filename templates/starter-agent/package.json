@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "eve": "1.6.0",
-    "eveland": "2.2.0"
+    "eveland": "2.3.0"
   },
   "engines": {
     "node": "26.x"
