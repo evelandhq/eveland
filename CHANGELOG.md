@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.0](https://github.com/evelandhq/eveland/compare/v2.2.0...v2.3.0) (2026-12-01)
+
+
+### Features
+
+* adopt sandbox-bwrap 2.0 with background processes and network allow-lists ([#714](https://github.com/evelandhq/eveland/issues/714)) ([f10c3e0](https://github.com/evelandhq/eveland/commit/f10c3e000c12576337066a629ae1943dfb0f248d))
+* host eve 1.6 ([#716](https://github.com/evelandhq/eveland/issues/716)) ([a67d5c1](https://github.com/evelandhq/eveland/commit/a67d5c181c4c1954afe8932a86ad149016abff06))
+
 ## [2.2.0](https://github.com/evelandhq/eveland/compare/v2.1.0...v2.2.0) (2026-11-27)
 
 
