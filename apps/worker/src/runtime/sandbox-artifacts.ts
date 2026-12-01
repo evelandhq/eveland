@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { SHIMMED_SANDBOX_ENTRY_POINTS } from "./sandbox-provider-modules.js";
 
 /**
  * Where `eve build` records the template it prepared for each sandbox
@@ -14,12 +15,13 @@ export const PLATFORM_SANDBOX_PROVIDER = "bwrap";
 
 /**
  * Why a built Release's sandboxes are not all on the platform provider, or
- * null when they are. The injected modules redirect every environment eve's
- * built-in providers build in a sandbox module; what can still escape is an
- * environment built in a helper file, a custom provider, or a sandbox shipped
- * by an Extension. Eve refuses at run time to open a sandbox prepared by a
- * different provider, so the Release is refused here, where the owner can
- * still act on it.
+ * null when they are. The injected modules redirect every environment the
+ * shimmed providers build in a sandbox module; what can still escape is an
+ * environment built in a helper file, `HostSandbox` (eve 1.6, which runs
+ * commands on the host with no isolation and is deliberately not shimmed), a
+ * custom provider, or a sandbox shipped by an Extension. Eve refuses at run
+ * time to open a sandbox prepared by a different provider, so the Release is
+ * refused here, where the owner can still act on it.
  */
 export function platformSandboxArtifactsProblem(manifest: unknown): string | null {
   const entries =
@@ -39,14 +41,17 @@ export function platformSandboxArtifactsProblem(manifest: unknown): string | nul
       : [`${String(nodeId)} (${typeof providerName === "string" ? providerName : "unknown"})`];
   });
   if (foreign.length === 0) return null;
+  const redirected = new Intl.ListFormat("en", { type: "disjunction" }).format(
+    Object.values(SHIMMED_SANDBOX_ENTRY_POINTS).map((entryPoint) => entryPoint.provider),
+  );
   return (
     `eve build prepared ${foreign.length === 1 ? "a sandbox" : "sandboxes"} for ${foreign.join(", ")} ` +
     `on a provider other than ${PLATFORM_SANDBOX_PROVIDER}. Eveland runs every sandbox on ` +
-    `${PLATFORM_SANDBOX_PROVIDER}: build the environment in the sandbox module itself, from eve's ` +
-    "built-in providers, which Eveland redirects. Environments built in helper files, custom " +
-    "providers from eve/sandbox/provider, and sandboxes shipped by Extensions are not redirected. " +
-    "Neither is the default sandbox eve gives a file-form subagent (subagents/<name>.ts); make " +
-    "such a subagent a directory (subagents/<name>/agent.ts)."
+    `${PLATFORM_SANDBOX_PROVIDER}: build the environment in the sandbox module itself, from ` +
+    `${redirected}, which Eveland redirects. HostSandbox from eve/sandbox/host, environments ` +
+    "built in helper files, custom providers from eve/sandbox/provider, and sandboxes shipped by " +
+    "Extensions are not redirected. Neither is the default sandbox eve gives a file-form " +
+    "subagent (subagents/<name>.ts); make such a subagent a directory (subagents/<name>/agent.ts)."
   );
 }
 

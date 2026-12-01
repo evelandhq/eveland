@@ -1,10 +1,12 @@
 import { createTestStore } from "@evelandhq/db/vitest";
 import { describe, expect, test, vi } from "vitest";
 import type { ActiveWorkflowRunDeployment } from "./eveland-workflow-world-runs.js";
-import { isEveOwnedWorkflow, reconcileAbandonedWorkflowRuns } from "./workflow-run-reconciler.js";
+import { isEveSessionWorkflow, reconcileAbandonedWorkflowRuns } from "./workflow-run-reconciler.js";
 
 const SESSION_WORKFLOW = "workflow//eve//workflowEntry";
 const TIMEOUT_WORKFLOW = "workflow//eve//sessionTimeoutWorkflow";
+const SUBSCRIPTION_WORKFLOW = "workflow//eve//subscriptionWorkflow";
+const SUBSCRIPTION_KEY_WORKFLOW = "workflow//eve//subscriptionKeyWorkflow";
 const DAY_MS = 86_400_000;
 
 async function fixtureProject(store: ReturnType<typeof createTestStore>, name: string) {
@@ -352,6 +354,40 @@ describe("reconcileAbandonedWorkflowRuns on superseded Deployments", () => {
     expect(result.settledRuns).toBe(0);
   });
 
+  test("a subscription key run keeps every run on its Deployment", async () => {
+    // Sessions on a newer Deployment join the key run that the first
+    // subscriber to a channel event started, so the run is still reachable
+    // after every binding to its own Deployment has lapsed.
+    const store = createTestStore();
+    const { project, deployments } = await supersededFixture(store, "subscription-key");
+    const reconcile = cancelRecorder();
+
+    const result = await reconcileAbandonedWorkflowRuns(store, {
+      evelandWorkflowWorldUrl: "postgres://world.test/db",
+      keepRecent: 3,
+      now: new Date(Date.now() + 9 * DAY_MS),
+      listActiveDeployments: async () => [
+        {
+          projectId: project.id,
+          deploymentId: deployments[0]!.id,
+          workflowNames: [SESSION_WORKFLOW, SUBSCRIPTION_WORKFLOW, SUBSCRIPTION_KEY_WORKFLOW],
+        },
+        // A subscription's owner run alone is as unreachable as its session.
+        {
+          projectId: project.id,
+          deploymentId: deployments[1]!.id,
+          workflowNames: [SESSION_WORKFLOW, SUBSCRIPTION_WORKFLOW],
+        },
+      ],
+      reconcile: reconcile as never,
+    });
+
+    expect(reconcile.mock.calls.map((call) => call[1].deploymentIds)).toEqual([
+      [deployments[1]!.id],
+    ]);
+    expect(result.settledRuns).toBe(1);
+  });
+
   test("an unstartable Deployment is still failed, never cancelled, whatever its bindings", async () => {
     const store = createTestStore();
     const { project, deployments } = await supersededFixture(store, "unstartable");
@@ -378,11 +414,13 @@ describe("reconcileAbandonedWorkflowRuns on superseded Deployments", () => {
   });
 });
 
-describe("isEveOwnedWorkflow", () => {
-  test("recognises Eve's stable workflow names and nothing else", () => {
-    expect(isEveOwnedWorkflow(SESSION_WORKFLOW)).toBe(true);
-    expect(isEveOwnedWorkflow(TIMEOUT_WORKFLOW)).toBe(true);
-    expect(isEveOwnedWorkflow("workflow//agent//nightlyDigest")).toBe(false);
-    expect(isEveOwnedWorkflow("")).toBe(false);
+describe("isEveSessionWorkflow", () => {
+  test("recognises the Eve workflows that end with their session and nothing else", () => {
+    expect(isEveSessionWorkflow(SESSION_WORKFLOW)).toBe(true);
+    expect(isEveSessionWorkflow(TIMEOUT_WORKFLOW)).toBe(true);
+    expect(isEveSessionWorkflow(SUBSCRIPTION_WORKFLOW)).toBe(true);
+    expect(isEveSessionWorkflow(SUBSCRIPTION_KEY_WORKFLOW)).toBe(false);
+    expect(isEveSessionWorkflow("workflow//agent//nightlyDigest")).toBe(false);
+    expect(isEveSessionWorkflow("")).toBe(false);
   });
 });

@@ -26,7 +26,8 @@ import {
  *    session deadline, cold-starting the old Deployment to say so. Settled as
  *    `cancel`, and only for Eve's own session workflows: a project-authored
  *    durable workflow sleeping on that Deployment is a reason to leave it
- *    alone, not to settle it.
+ *    alone, not to settle it, and so is a subscription key run, which sessions
+ *    on other Deployments still reach.
  *
  * The scope is deliberately Deployment-shaped, not RuntimeInstance-shaped. A
  * run that is `running` while its agent process is reaped is usually the
@@ -54,9 +55,24 @@ export type ReconcileAbandonedWorkflowRunsResult = {
   failures: number;
 };
 
-/** Eve's own workflows (`workflow//eve//<name>`), as opposed to project-authored ones. */
-export function isEveOwnedWorkflow(workflowName: string): boolean {
-  return workflowName.startsWith("workflow//eve//");
+/**
+ * The key run behind eve's event subscriptions (eve 1.6). Its hook token is
+ * project-wide, and for a channel event every session subscribed to that
+ * event shares the one run: a session on a newer Deployment joins the run the
+ * first subscriber started, on whichever Deployment that was. So it stays
+ * reachable after every binding to its own Deployment has lapsed, and
+ * cancelling it would silently end those sessions' subscriptions. The run
+ * ends by itself once its last subscription closes.
+ */
+const SUBSCRIPTION_KEY_WORKFLOW = "workflow//eve//subscriptionKeyWorkflow";
+
+/**
+ * Eve's own workflows (`workflow//eve//<name>`) whose runs only the sessions
+ * of their own Deployment reach, as opposed to project-authored workflows and
+ * the subscription key run.
+ */
+export function isEveSessionWorkflow(workflowName: string): boolean {
+  return workflowName.startsWith("workflow//eve//") && workflowName !== SUBSCRIPTION_KEY_WORKFLOW;
 }
 
 export async function reconcileAbandonedWorkflowRuns(
@@ -129,12 +145,13 @@ export async function reconcileAbandonedWorkflowRuns(
         }
         if (!deployment || deployment.status !== "stopped") continue;
         // Shape 2 applies to Eve's session family only. Any project-authored
-        // workflow still sleeping here is a reason to keep the whole
-        // Deployment: settling it would cut a durable workflow short, and
-        // settling around it would not free anything.
+        // workflow or subscription key run still sleeping here is a reason to
+        // keep the whole Deployment: settling it would cut short something
+        // that is still reachable, and settling around it would not free
+        // anything.
         if (
           candidate.workflowNames.length === 0 ||
-          !candidate.workflowNames.every(isEveOwnedWorkflow)
+          !candidate.workflowNames.every(isEveSessionWorkflow)
         ) {
           continue;
         }

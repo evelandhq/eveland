@@ -7,22 +7,22 @@ Eveland 托管标准的单 Agent Eve 项目。本页列出它不支持的内容�
 
 ## 不支持
 
-| 功能                                                                                 | 结果                                                                                                                                                            |
-| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent 文件直接放在仓库根目录（flat 布局），或在 `agents/<name>/` 下放多个 Agent      | 预检拒绝导入。请把一个 Agent 放在仓库根目录的 `agent/` 下，见[源码导入](/zh/docs/reference/source-import)。                                                     |
-| 动态 schedule（`eve/experimental/schedules` 的 `defineDynamicSchedules`）            | 构建失败：`agent/schedules/` 下的每个文件都必须声明静态 `cron`。见[调度](/zh/docs/reference/scheduling)。                                                       |
-| 需要安装系统软件包的扩展，例如 `@eve/agent-browser`、`agent-desktop`、`computer-use` | 它们首次使用时用 `apt`/`dnf` 加 `sudo` 安装 Chromium 或桌面工具。沙箱根文件系统只读、命令以非特权用户运行，因此安装会在运行时失败。                             |
-| 由 Extension 自带、在辅助文件中构建、或来自自定义 provider 的沙箱                    | 构建失败。所有沙箱都运行在平台的 bubblewrap provider 上，见 [Agent 沙箱](/zh/docs/agents/sandbox)。                                                             |
-| 单文件子 Agent（`subagents/<name>.ts`），无论属于项目还是 Extension                  | 构建失败：eve 给每个单文件子 Agent 分配自己的默认沙箱，平台没有可以替换的槽位。请改为目录式子 Agent（`subagents/<name>/agent.ts`）。                            |
-| 转发请求的沙箱网络规则（`forwardURL`）                                               | 被拒绝。白名单可以为域名设置请求头，但不能把它的请求转发到别处，见 [Agent 沙箱](/zh/docs/agents/sandbox#4-网络)。                                               |
-| 设置了 `github` 的 eve git 扩展                                                      | 不支持：eve 通过 Vercel Connect 为该选项获取 GitHub token，而 Eveland 不提供 Vercel Connect。                                                                   |
-| 工具需要沙箱的 keyed `invokeTool` 调用（`toolSessions`）                             | 不支持：eve 从不结束这些沙箱，平台的 provider 也没有为它们设保留上限。                                                                                          |
-| Workflow 限流（`eve/experimental/workflow` 的 `rateLimit`，Eve 1.5）                 | 调用在运行时抛错：它需要 spec 10 的 Workflow 运行，而共享 Workflow World 创建的是 spec 9 的运行。                                                               |
-| eve evals                                                                            | Eveland 没有 evals 集成。请在本地运行 `eve eval`，或用 `eve eval --url` 指向某个 Deployment 的预览 URL。                                                        |
-| 平台签发的机器或服务凭据                                                             | Eveland 只为人签发 Caller Token（见[身份](/zh/docs/reference/identity)）。Agent 调用其它服务所用的凭据由你作为项目 Secret 提供。                                |
-| 平台提供的文件或对象存储                                                             | 不提供。平台给 Agent 的唯一持久存储是文件记忆（`EVELAND_MEMORY_ROOT`，见 [Agent 环境](/zh/docs/reference/agent-environment)）；其它数据请使用你自己的存储服务。 |
-| `chatgpt()` 模型                                                                     | 仅限本地：Deployment 内没有 Codex 登录。请使用 Model Gateway 或服务端认证的模型。                                                                               |
-| 以 Docker 作为生产运行时                                                             | Docker 运行时只用于本地开发和在 macOS 上试用 Eveland。生产环境中每个 Deployment 都是一个 systemd 单元，见[运行时](/zh/docs/operations/runtime)。                |
+| 功能                                                                                         | 结果                                                                                                                                                            |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent 文件直接放在仓库根目录（flat 布局），或在 `agents/<name>/` 下放多个 Agent              | 预检拒绝导入。请把一个 Agent 放在仓库根目录的 `agent/` 下，见[源码导入](/zh/docs/reference/source-import)。                                                     |
+| 动态 schedule（`eve/schedules` 或 `eve/experimental/schedules` 的 `defineDynamicSchedules`） | 构建失败：`agent/schedules/` 下的每个文件都必须声明静态 `cron`。见[调度](/zh/docs/reference/scheduling)。                                                       |
+| 需要安装系统软件包的扩展，例如 `@eve/agent-browser`、`agent-desktop`、`computer-use`         | 它们首次使用时用 `apt`/`dnf` 加 `sudo` 安装 Chromium 或桌面工具。沙箱根文件系统只读、命令以非特权用户运行，因此安装会在运行时失败。                             |
+| 由 Extension 自带、在辅助文件中构建、或来自 `HostSandbox` 或自定义 provider 的沙箱           | 构建失败。所有沙箱都运行在平台的 bubblewrap provider 上，见 [Agent 沙箱](/zh/docs/agents/sandbox)。                                                             |
+| 单文件子 Agent（`subagents/<name>.ts`），无论属于项目还是 Extension                          | 构建失败：eve 给每个单文件子 Agent 分配自己的默认沙箱，平台没有可以替换的槽位。请改为目录式子 Agent（`subagents/<name>/agent.ts`）。                            |
+| 转发请求的沙箱网络规则（`forwardURL`）                                                       | 被拒绝。白名单可以为域名设置请求头，但不能把它的请求转发到别处，见 [Agent 沙箱](/zh/docs/agents/sandbox#4-网络)。                                               |
+| 设置了 `github` 的 eve git 扩展                                                              | 不支持：eve 通过 Vercel Connect 为该选项获取 GitHub token，而 Eveland 不提供 Vercel Connect。                                                                   |
+| 工具需要沙箱的 keyed `invokeTool` 调用（`toolSessions`）                                     | 不支持：eve 从不结束这些沙箱，平台的 provider 也没有为它们设保留上限。                                                                                          |
+| Workflow 限流（`eve/experimental/workflow` 的 `rateLimit`，Eve 1.5）                         | 调用在运行时抛错：它需要 spec 10 的 Workflow 运行，而共享 Workflow World 创建的是 spec 9 的运行。                                                               |
+| eve evals                                                                                    | Eveland 没有 evals 集成。请在本地运行 `eve eval`，或用 `eve eval --url` 指向某个 Deployment 的预览 URL。                                                        |
+| 平台签发的机器或服务凭据                                                                     | Eveland 只为人签发 Caller Token（见[身份](/zh/docs/reference/identity)）。Agent 调用其它服务所用的凭据由你作为项目 Secret 提供。                                |
+| 平台提供的文件或对象存储                                                                     | 不提供。平台给 Agent 的唯一持久存储是文件记忆（`EVELAND_MEMORY_ROOT`，见 [Agent 环境](/zh/docs/reference/agent-environment)）；其它数据请使用你自己的存储服务。 |
+| `chatgpt()` 模型                                                                             | 仅限本地：Deployment 内没有 Codex 登录。请使用 Model Gateway 或服务端认证的模型。                                                                               |
+| 以 Docker 作为生产运行时                                                                     | Docker 运行时只用于本地开发和在 macOS 上试用 Eveland。生产环境中每个 Deployment 都是一个 systemd 单元，见[运行时](/zh/docs/operations/runtime)。                |
 
 ## 与 eve 自带服务器的差异
 

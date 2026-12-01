@@ -74,8 +74,12 @@ function readUnstampedWorkflowConstants(): string[] {
     `${evePackage}/internal/workflow-bundle/workflow-builders.js`,
   );
   const parameters = readParameterList(builderSource, "async function applyWorkflowTransform(");
+  // The set is the list's only default value; eve 1.6 added a parameter
+  // without one after it.
   const stableSetDefault = parameters.slice(parameters.lastIndexOf("=") + 1).trim();
-  const union = /^new Set\(\[\.\.\.STABLE_WORKFLOW_NAMES,([A-Z0-9_,]+)\]\)$/.exec(stableSetDefault);
+  const union = /^new Set\(\[\.\.\.STABLE_WORKFLOW_NAMES,([A-Z0-9_,]+)\]\)(?:,[\w$]+)*$/.exec(
+    stableSetDefault,
+  );
   if (!union) {
     throw new Error(
       `unrecognized unstamped-workflow set \`${stableSetDefault}\`; ` +
@@ -128,20 +132,35 @@ describe("Eve compatibility repository contract", () => {
       // tool run, with no run of its own, and unstamped only so a
       // version-stamped Deployment can resolve it.
       "PROGRAM_AGENT_CALL_WORKFLOW_NAME",
-      // The owner run behind a Connect-managed event subscription
-      // (`experimental_events` on an MCP connection). Started from inside an
-      // active root-agent session's step, so it carries lineage and inherits
-      // the session's class. It owns the subscription's hook and lives until
-      // the watch is retired or the subscription expires, so like an
-      // unanswered `ask()` it can outlive its session until the class deadline
-      // reaps it.
-      "CONNECTION_EVENT_WORKFLOW_NAME",
+      // The body behind a `bash` command that outlives the tool's foreground
+      // wait (eve 1.6), which eve hands to a task. Registered beside the
+      // `serve` body above and run the same way: inline in the tool run, with
+      // no run of its own, polling the sandbox until the command ends or eve
+      // kills it at 30 minutes.
+      "BASH_JOB_TASK_WORKFLOW_NAME",
+      // The owner run behind one event subscription (eve 1.6): an
+      // `experimental_events` subscription on an MCP connection, or a
+      // subscription to an event a channel emits. Started from inside the
+      // subscribing session's step with `startWorkflowOnCurrentDeployment`,
+      // so it carries lineage and inherits the session's class. It owns the
+      // subscription's hook and lives until the subscription is retired or
+      // expires, so like an unanswered `ask()` it can outlive its session
+      // until the class deadline reaps it.
+      "SUBSCRIPTION_WORKFLOW_NAME",
+      // The fan-out run behind one subscription key (eve 1.6). The first
+      // owner run to join a key starts it from its own step, with lineage, on
+      // that owner's Deployment; it ends when its last subscription leaves.
+      // Every subscription joins a key named after its session, and a channel
+      // subscription also joins one named after the event, which sessions on
+      // other Deployments share through its project-wide hook token. The
+      // worker's run reconciler therefore never cancels this run with a
+      // superseded Deployment's session runs (`isEveSessionWorkflow`).
+      "SUBSCRIPTION_KEY_WORKFLOW_NAME",
       // One run per delivered event, running one dispatch step that enters a
       // session only through an explicit `attachSession(...).send(...)`. The
-      // public receiver `POST /eve/v1/hooks/:connection` starts it as a root
-      // run under the World's default `interactive` class; the owner run's
-      // hook starts it with lineage to the owner.
-      "CONNECTION_EVENT_DELIVERY_WORKFLOW_NAME",
+      // owner run starts it from its own step, with lineage, on the
+      // Deployment that received or emitted the event.
+      "SUBSCRIPTION_DELIVERY_WORKFLOW_NAME",
     ];
 
     expect(readUnstampedWorkflowConstants().sort()).toEqual(
