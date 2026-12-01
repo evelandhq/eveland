@@ -18,8 +18,9 @@ export const SANDBOX_PLATFORM_DIR = ".eveland/sandbox-platform";
 /**
  * eve's sandbox entry points whose providers Eveland replaces, with the
  * provider export each one carries and the factory methods it offers.
- * `eve/sandbox/provider` is deliberately absent: a custom provider is not
- * rewritten, and the post-build artifact check refuses the Release instead.
+ * `eve/sandbox/provider` and `eve/sandbox/host` are deliberately absent: a
+ * custom provider and `HostSandbox` are not rewritten, and the post-build
+ * artifact check refuses the Release instead.
  */
 export const SHIMMED_SANDBOX_ENTRY_POINTS = {
   sandbox: {

@@ -39,6 +39,18 @@ describe("platformSandboxArtifactsProblem", () => {
     expect(problem).toContain("eve/sandbox/provider");
   });
 
+  test("names the providers Eveland redirects, and says HostSandbox is not one of them", () => {
+    const problem = platformSandboxArtifactsProblem(
+      manifest({ nodeId: "__root__", providerName: "host" }),
+    );
+
+    expect(problem).toContain("__root__ (host)");
+    expect(problem).toContain(
+      "from DefaultSandbox, DockerSandbox, VercelSandbox, or JustBashSandbox, which Eveland redirects",
+    );
+    expect(problem).toContain("HostSandbox from eve/sandbox/host");
+  });
+
   test("tells the owner how to move a file-form subagent onto the platform sandbox", () => {
     const problem = platformSandboxArtifactsProblem(
       manifest(
