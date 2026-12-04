@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.0](https://github.com/evelandhq/eveland/compare/v2.3.0...v2.4.0) (2026-12-04)
+
+
+### Features
+
+* host eve 1.8 ([#718](https://github.com/evelandhq/eveland/issues/718)) ([e65d9ea](https://github.com/evelandhq/eveland/commit/e65d9ea6eff19be7cb936b00c8f49062a1023ce5))
+
 ## [2.3.0](https://github.com/evelandhq/eveland/compare/v2.2.0...v2.3.0) (2026-12-01)
 
 
