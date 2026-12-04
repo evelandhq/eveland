@@ -182,7 +182,12 @@ async function waitForReady(port: number, serverOutput: () => string): Promise<v
   let lastDetail = "no response yet";
   while (Date.now() < deadline) {
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/eve/v1/dev/runtime-artifacts`);
+      // eve 1.8's dev server accepts connections before it has compiled and
+      // never answers a request that arrives in that window, so a probe
+      // without its own deadline would hang past the test's.
+      const response = await fetch(`http://127.0.0.1:${port}/eve/v1/dev/runtime-artifacts`, {
+        signal: AbortSignal.timeout(2_000),
+      });
       if (response.ok) {
         const artifacts = (await response.json()) as { revision?: unknown };
         if (typeof artifacts.revision === "string" && artifacts.revision.length > 0) return;

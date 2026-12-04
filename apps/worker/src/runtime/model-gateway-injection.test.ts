@@ -1,7 +1,9 @@
+import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 
 import { MODEL_GATEWAY_ENV, MODEL_GATEWAY_KINDS } from "@evelandhq/core/model-gateway";
 import { describe, expect, test } from "vitest";
@@ -12,6 +14,8 @@ import {
   bundleModelGatewayRuntime,
   injectModelGateway,
 } from "./model-gateway-injection.js";
+
+const execFileAsync = promisify(execFile);
 
 async function releaseWithAgentDir(): Promise<string> {
   const releaseDir = await mkdtemp(path.join(tmpdir(), "eveland-model-gateway-"));
@@ -83,6 +87,39 @@ describe("bundled Model Gateway runtime", () => {
       .map((match) => match[1]!)
       .filter((specifier) => !specifier.startsWith("node:"));
     expect(bareImports).toEqual([]);
+  });
+
+  test("loads as native ES module code, where no global require exists", async () => {
+    // The bundle inlines CommonJS dependencies (@vercel/oidc, through
+    // @ai-sdk/gateway) that call require() for Node builtins. eve 1.7+ dev
+    // loads instrumentation natively rather than re-bundling it, and native
+    // ES module scope has no require. Vitest and `node -e` both provide a
+    // global one, so the import has to run in a plain module child process.
+    const releaseDir = await releaseWithAgentDir();
+    await injectModelGateway({ releaseDir });
+    const entry = path.join(releaseDir, "load-runtime.mjs");
+    await writeFile(
+      entry,
+      [
+        `const runtime = await import(${JSON.stringify(pathToFileURL(path.join(releaseDir, MODEL_GATEWAY_RUNTIME_FILE)).href)});`,
+        "const target = {};",
+        `const result = runtime.installModelGateway({ env: ${JSON.stringify({
+          [MODEL_GATEWAY_ENV.kind]: "vercel",
+          [MODEL_GATEWAY_ENV.key]: "sk-project",
+        })}, target });`,
+        "if (result.status !== 'installed' || target.AI_SDK_DEFAULT_PROVIDER == null) process.exit(3);",
+        "",
+      ].join("\n"),
+    );
+
+    const child = await execFileAsync(process.execPath, [entry], { cwd: releaseDir }).then(
+      () => ({ code: 0, stderr: "" }),
+      (error: { code?: number; stderr?: string }) => ({
+        code: error.code ?? 1,
+        stderr: error.stderr ?? "",
+      }),
+    );
+    expect(child).toEqual({ code: 0, stderr: "" });
   });
 
   // The Worker writes these variable names and the runtime reads them; this is

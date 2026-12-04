@@ -49,6 +49,13 @@ export function bundleModelGatewayRuntime(): Promise<string> {
     format: "esm",
     target: "node22",
     legalComments: "none",
+    // Inlined CommonJS dependencies (@vercel/oidc, through @ai-sdk/gateway)
+    // require() Node builtins, and native ES module scope has no require.
+    // eve 1.7+ `eve dev` loads instrumentation natively instead of
+    // re-bundling it, so the bundle brings its own.
+    banner: {
+      js: 'import { createRequire as __evelandCreateRequire } from "node:module";\nconst require = __evelandCreateRequire(import.meta.url);',
+    },
   }).then((result) => {
     const file = result.outputFiles[0];
     if (!file) throw new Error("Model Gateway runtime bundle produced no output.");
