@@ -15,16 +15,18 @@ import {
  * Runs only for a Release that carries the injected provider: without it no
  * model call reaches the gateway, so nothing about the gateway can fail one.
  *
- * Static model IDs come from eve's compiled agent manifest: every model the
+ * Static model IDs come from eve's compiled build output: every model the
  * root agent and its declared subagents name as a string, the ones the
- * injected provider serves (see collectStaticModelIds). An authored model
+ * injected provider serves (see staticModelIdsFromBuildOutput). An authored model
  * object calls its own provider and is not checked; a dynamically selected
  * model cannot be known before it runs and is not checked. The list is asked
  * for with the project's own AI_GATEWAY_API_KEY, so a per-key model
  * restriction on the gateway counts too.
  *
- * Fails the deploy: a key the gateway rejects (HTTP 401), and a model the
- * gateway explicitly does not offer (with the closest IDs it does offer).
+ * Fails the deploy: a key the gateway rejects (HTTP 401), a model the
+ * gateway explicitly does not offer (with the closest IDs it does offer), and
+ * a build output the model IDs could not be read from -- that is a platform
+ * defect for a hosted eve, and skipping the check would hide it.
  * Only warns: a project with no key -- Eveland never supplies one, and the
  * model call then fails on its own -- and a gateway that cannot list its
  * models, since the list is a reference rather than a fact Eveland can prove.
@@ -37,20 +39,29 @@ export type ModelGatewayValidationResult =
   | { status: "no-key"; baseUrl: string }
   | { status: "rejected"; baseUrl: string }
   | { status: "missing"; baseUrl: string; missing: Array<{ id: string; suggestions: string[] }> }
-  | { status: "unavailable"; baseUrl: string; error: string };
+  | { status: "unavailable"; baseUrl: string; error: string }
+  | { status: "unreadable"; baseUrl: string };
+
+type FailingResult = Extract<
+  ModelGatewayValidationResult,
+  { status: "rejected" | "missing" | "unreadable" }
+>;
 
 export async function validateModelGatewayModels(input: {
   env: Readonly<Record<string, string>>;
-  modelIds: readonly string[];
+  /** Null when the build output could not be read; see staticModelIdsFromBuildOutput. */
+  modelIds: readonly string[] | null;
   listModels?: (input: { baseUrl: string; apiKey: string }) => Promise<string[]>;
 }): Promise<ModelGatewayValidationResult> {
   const kind = input.env[MODEL_GATEWAY_ENV.kind];
-  if (!isModelGatewayKind(kind) || input.modelIds.length === 0) return { status: "skipped" };
+  if (!isModelGatewayKind(kind)) return { status: "skipped" };
   const baseUrl = modelGatewayModelsBaseUrl({
     kind,
     baseUrl: input.env[MODEL_GATEWAY_ENV.url] ?? null,
   });
   if (!baseUrl) return { status: "skipped" };
+  if (input.modelIds === null) return { status: "unreadable", baseUrl };
+  if (input.modelIds.length === 0) return { status: "skipped" };
   const apiKey = input.env[MODEL_GATEWAY_ENV.key]?.trim();
   if (!apiKey) return { status: "no-key", baseUrl };
 
@@ -79,8 +90,10 @@ export async function validateModelGatewayModels(input: {
 /** Whether the result must fail the deploy before anything is recorded or started. */
 export function modelGatewayValidationFails(
   result: ModelGatewayValidationResult,
-): result is Extract<ModelGatewayValidationResult, { status: "rejected" | "missing" }> {
-  return result.status === "rejected" || result.status === "missing";
+): result is FailingResult {
+  return (
+    result.status === "rejected" || result.status === "missing" || result.status === "unreadable"
+  );
 }
 
 export function modelGatewayValidationLog(result: ModelGatewayValidationResult): string[] {
@@ -101,6 +114,10 @@ export function modelGatewayValidationLog(result: ModelGatewayValidationResult):
       return [
         `WARNING: could not check the Agent's models against the Model Gateway at ${result.baseUrl} (${result.error}); deploying anyway.`,
       ];
+    case "unreadable":
+      return [
+        `ERROR: could not read the Agent's model IDs from eve's build output, so they cannot be checked against the Model Gateway at ${result.baseUrl}. This is an Eveland defect for an eve version it hosts; report it with the build log.`,
+      ];
     case "missing":
       return result.missing.map(
         ({ id, suggestions }) =>
@@ -112,14 +129,21 @@ export function modelGatewayValidationLog(result: ModelGatewayValidationResult):
 }
 
 /** The deploy failure for a result that fails it; the build log has the detail. */
-export function modelGatewayValidationError(
-  result: Extract<ModelGatewayValidationResult, { status: "rejected" | "missing" }>,
-): Error {
-  return new Error(
-    result.status === "rejected"
-      ? `The Model Gateway at ${result.baseUrl} rejected this project's ${MODEL_GATEWAY_ENV.key}. See the build log.`
-      : `The Model Gateway at ${result.baseUrl} does not offer ${result.missing.map(({ id }) => id).join(", ")} to this project. See the build log.`,
-  );
+export function modelGatewayValidationError(result: FailingResult): Error {
+  switch (result.status) {
+    case "rejected":
+      return new Error(
+        `The Model Gateway at ${result.baseUrl} rejected this project's ${MODEL_GATEWAY_ENV.key}. See the build log.`,
+      );
+    case "unreadable":
+      return new Error(
+        `Could not read the Agent's model IDs to check them against the Model Gateway at ${result.baseUrl}. See the build log.`,
+      );
+    case "missing":
+      return new Error(
+        `The Model Gateway at ${result.baseUrl} does not offer ${result.missing.map(({ id }) => id).join(", ")} to this project. See the build log.`,
+      );
+  }
 }
 
 function closestIds(id: string, offered: readonly string[]): string[] {

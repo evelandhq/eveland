@@ -88,12 +88,13 @@ The provider:
 
 ## 7. Deploy-time check
 
-After building a Release that carries the provider, the Worker reads from eve's compiled output (`.output/.eve/compile/compiled-agent-manifest.json`) every model ID written as a string: each agent's `model` and `compaction.model`, for the root agent and every subagent, nested ones included. It then lists the gateway's models with **this project's `AI_GATEWAY_API_KEY`**. Every log line names the gateway's address.
+After building a Release that carries the provider, the Worker reads from eve's compiled output every model ID written as a string (eve 1.0 to 1.10 write it to `.output/.eve/compile/compiled-agent-manifest.json`, eve 1.11 embeds it in `.output/.eve/compile/agent-entry.mjs`): each agent's `model` and `compaction.model`, for the root agent and every subagent, nested ones included. It then lists the gateway's models with **this project's `AI_GATEWAY_API_KEY`**. Every log line names the gateway's address.
 
 | Outcome                                    | Result                                                                                                                          |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | The gateway rejects the key (HTTP 401)     | The deploy fails: `ERROR: the Model Gateway at <url> rejected this project's AI_GATEWAY_API_KEY`, and the Release is discarded. |
 | The list lacks one of the IDs              | The deploy fails with an `ERROR` naming the closest available IDs, and the Release is discarded.                                |
+| The compiled output cannot be read         | The deploy fails: `ERROR: could not read the Agent's model IDs from eve's build output`, and the Release is discarded.          |
 | The project has no `AI_GATEWAY_API_KEY`    | `WARNING` in the build log; the deploy continues and model calls fail at the gateway.                                           |
 | The list endpoint is otherwise unavailable | `WARNING` in the build log; the deploy continues.                                                                               |
 

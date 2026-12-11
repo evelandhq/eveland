@@ -1,5 +1,5 @@
 import { execFile, spawn } from "node:child_process";
-import { access, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -40,14 +40,9 @@ describe("Eve schedule compatibility", () => {
       const { stdout } = await execFileAsync(process.execPath, [EVE_BIN, "info", "--json"], {
         cwd: fixtureDir,
       });
-      const info = JSON.parse(stdout.slice(stdout.indexOf("{"))) as {
-        artifacts: { compiledManifest: string };
-      };
-      const manifest = JSON.parse(await readFile(info.artifacts.compiledManifest, "utf8")) as {
-        schedules: Array<{ name: string }>;
-      };
+      const info = JSON.parse(stdout.slice(stdout.indexOf("{"))) as { schedules: string[] };
 
-      expect(manifest.schedules.map((schedule) => schedule.name)).toEqual([
+      expect(info.schedules).toEqual([
         "billing/sweep",
         "markdown-task",
         "multi-session",

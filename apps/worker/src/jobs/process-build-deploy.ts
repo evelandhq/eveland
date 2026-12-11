@@ -191,7 +191,7 @@ export async function handleBuildDeployJob(
   const modelGatewayProvider = build.modelGatewayProvider === true;
   const modelValidation = await validateModelGatewayModels({
     env: launchPrerequisites.env,
-    modelIds: modelGatewayProvider ? (build.staticModelIds ?? []) : [],
+    modelIds: modelGatewayProvider ? (build.staticModelIds ?? null) : [],
     ...(options.listGatewayModels ? { listModels: options.listGatewayModels } : {}),
   });
   for (const line of modelGatewayValidationLog(modelValidation)) {

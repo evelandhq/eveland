@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { execa } from "execa";
-import { access, mkdtemp, readFile, stat } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { access, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -22,6 +23,12 @@ import {
   removeOrphanAgentTelemetryNetwork,
   resolveAgentTelemetryNetworkName,
 } from "./runtime/docker/agent-network.js";
+import agentEntryGraph from "./runtime/__fixtures__/agent-entry.eve-1.11.0.json" with { type: "json" };
+import compiledManifest from "./runtime/__fixtures__/compiled-agent-manifest.eve-1.0.0.json" with { type: "json" };
+import {
+  agentEntryModule,
+  FIXTURE_STRING_MODELS,
+} from "./runtime/compiled-agent-output.test-support.js";
 import { injectSandboxModules } from "./runtime/sandbox-inject.js";
 import { resolveDockerStopGraceSeconds } from "./runtime/shutdown-budget.js";
 import { processSafeName } from "./runtime/types.js";
@@ -452,6 +459,8 @@ describe("createDockerAdapter", () => {
           modulePath: "node_modules/@acme/crm/dist/extension/schedules/sync.mjs",
         },
       ],
+      // The fake image carries no compiled agent output.
+      staticModelIds: null,
     });
     expect(result.schedulerDefinitions?.map((definition) => definition.key)).toEqual(["crm__sync"]);
     expect(vi.mocked(execa).mock.calls).toEqual([
@@ -1041,6 +1050,46 @@ describe("readImageDiscovery", () => {
     await expect(readImageDiscovery("fixture:missing-definitions")).rejects.toThrow(
       /required scheduler definitions/i,
     );
+  });
+
+  /**
+   * Runs the reader script the adapter hands `docker run` against a directory
+   * standing in for the image's /app, so the paths it reads are the real ones.
+   */
+  async function readDiscoveryFrom(files: Record<string, string>) {
+    const app = await mkdtemp(path.join(os.tmpdir(), "eveland-image-app-"));
+    for (const [relativePath, content] of Object.entries({
+      "node_modules/eve/package.json": JSON.stringify({ version: "1.11.0" }),
+      ".eveland/scheduler/definitions.json": "[]",
+      ...files,
+    })) {
+      await mkdir(path.dirname(path.join(app, relativePath)), { recursive: true });
+      await writeFile(path.join(app, relativePath), content);
+    }
+    vi.mocked(execa).mockImplementationOnce((async (_command: string, args: string[]) => ({
+      exitCode: 0,
+      stdout: execFileSync(process.execPath, ["-e", args.at(-1)!.replaceAll("/app/", `${app}/`)], {
+        encoding: "utf8",
+      }),
+    })) as never);
+    return readImageDiscovery("fixture:image");
+  }
+
+  test("reads the Agent's string models from the image, whichever eve build wrote", async () => {
+    await expect(
+      readDiscoveryFrom({
+        ".output/.eve/compile/agent-entry.mjs": agentEntryModule(agentEntryGraph),
+      }),
+    ).resolves.toMatchObject({ staticModelIds: FIXTURE_STRING_MODELS });
+    await expect(
+      readDiscoveryFrom({
+        ".output/.eve/compile/compiled-agent-manifest.json": JSON.stringify(compiledManifest),
+      }),
+    ).resolves.toMatchObject({ staticModelIds: FIXTURE_STRING_MODELS });
+  });
+
+  test("reports models it cannot read from the image as unreadable, not as none", async () => {
+    await expect(readDiscoveryFrom({})).resolves.toMatchObject({ staticModelIds: null });
   });
 
   test("fails closed when the image artifact reader cannot run", async () => {

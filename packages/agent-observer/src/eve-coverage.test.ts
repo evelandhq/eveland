@@ -25,7 +25,7 @@ describe("Eve observer hook compatibility", () => {
         cwd: fixtureDir,
       });
       const info = JSON.parse(stdout.slice(stdout.indexOf("{"))) as {
-        artifacts: { discoveryManifest: string };
+        artifacts: { discoveryManifest: string; agentEntry: string };
       };
       // v16 lists every authored source in one `sources` array; a source's
       // slot is the first segment of its logical path.
@@ -95,27 +95,31 @@ describe("Eve observer hook compatibility", () => {
         channels: expect.arrayContaining(["eve"]),
       });
 
-      const compileDir = path.join(path.dirname(info.artifacts.discoveryManifest), "../compile");
-      const compiledManifest = JSON.parse(
-        await readFile(path.join(compileDir, "compiled-agent-manifest.json"), "utf8"),
-      ) as {
-        remoteAgents: Array<{ name: string; url: string; path: string }>;
-        skills: Array<{ name: string; sourceKind: string }>;
-        workspaceResourceRoot: { logicalPath: string };
-      };
-      expect(compiledManifest.remoteAgents).toContainEqual(
+      // eve 1.11 compiles the graph into its agent entry module; the root's
+      // host metadata names its remote agents and workspace resources, and
+      // its resources carry each packaged skill.
+      const graph = agentEntryGraph(await readFile(info.artifacts.agentEntry, "utf8"));
+      const root = graph.hostMetadata.nodes.__root__!;
+      expect(root.remoteAgents).toContainEqual(
         expect.objectContaining({
           name: "remote-child",
           url: "https://remote.example.com",
           path: "/eve/v1/session",
         }),
       );
-      expect(compiledManifest.skills).toContainEqual(
-        expect.objectContaining({ name: "compatibility", sourceKind: "skill-package" }),
+      expect(
+        graph.nodes.__root__!.resources.filter((resource) => resource.kind === "skill"),
+      ).toContainEqual(
+        expect.objectContaining({
+          staticValue: expect.objectContaining({
+            name: "compatibility",
+            sourceKind: "skill-package",
+          }),
+        }),
       );
       const skillRoot = path.join(
-        compileDir,
-        compiledManifest.workspaceResourceRoot.logicalPath,
+        path.dirname(info.artifacts.agentEntry),
+        root.workspaceResourceRoot.logicalPath,
         "skills",
         "compatibility",
       );
@@ -130,6 +134,29 @@ describe("Eve observer hook compatibility", () => {
     }
   }, 120_000);
 });
+
+type AgentEntryGraph = {
+  hostMetadata: {
+    nodes: Record<
+      string,
+      {
+        remoteAgents: Array<{ name: string; url: string; path: string }>;
+        workspaceResourceRoot: { logicalPath: string };
+      }
+    >;
+  };
+  nodes: Record<
+    string,
+    { resources: Array<{ kind: string; staticValue?: Record<string, unknown> }> }
+  >;
+};
+
+/** The compiled graph eve 1.11's agent entry passes to `createAgentEntry` as one JSON literal. */
+function agentEntryGraph(source: string): AgentEntryGraph {
+  const opening = "export const agentEntry = createAgentEntry(";
+  const start = source.indexOf(opening) + opening.length;
+  return JSON.parse(source.slice(start, source.indexOf(");\n", start))) as AgentEntryGraph;
+}
 
 async function prepareFixture(): Promise<string> {
   const sourceFixtureDir = path.resolve(import.meta.dirname, "../fixtures/eve-hooks");

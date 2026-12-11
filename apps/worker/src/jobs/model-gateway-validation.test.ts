@@ -2,9 +2,16 @@ import { MODEL_GATEWAY_ENV } from "@evelandhq/core/model-gateway";
 import { ModelGatewayRequestError } from "@evelandhq/core/server/model-gateway-client";
 import { describe, expect, test, vi } from "vitest";
 
+import agentEntryGraph from "../runtime/__fixtures__/agent-entry.eve-1.11.0.json" with { type: "json" };
 import compiledManifest from "../runtime/__fixtures__/compiled-agent-manifest.eve-1.0.0.json" with { type: "json" };
-import { collectStaticModelIds } from "../runtime/discovery-artifacts.js";
 import {
+  agentEntryModule,
+  FIXTURE_STRING_MODELS,
+} from "../runtime/compiled-agent-output.test-support.js";
+import { staticModelIdsFromBuildOutput } from "../runtime/discovery-artifacts.js";
+import {
+  modelGatewayValidationError,
+  modelGatewayValidationFails,
   modelGatewayValidationLog,
   validateModelGatewayModels,
 } from "./model-gateway-validation.js";
@@ -15,33 +22,75 @@ const active = {
   [MODEL_GATEWAY_ENV.key]: "sk-project",
 };
 
-describe("collectStaticModelIds", () => {
-  // Trimmed from a real `eve build` (eve 1.0.0) of an Agent whose root
-  // names "vendor/root" with compaction model "vendor/compact", and whose
-  // subagents are: child ("vendor/child"), its nested grand ("vendor/grand"),
-  // custom (an authored model object with provider "custom.chat"), and gw (an
-  // authored model object with provider "gateway"). eve flattens nested
-  // subagents into one list and keeps each one's config under `agent`.
-  test("reads every string model from eve's compiled agent manifest", () => {
-    expect(collectStaticModelIds(compiledManifest)).toEqual([
-      "vendor/root",
-      "vendor/compact",
-      "vendor/child",
-      "vendor/grand",
-    ]);
+// Both fixtures are trimmed from a real `eve build` of the same Agent: the
+// root names "vendor/root" with compaction model "vendor/compact", and its
+// subagents are child ("vendor/child"), its nested grand ("vendor/grand"),
+// custom (an authored model object with provider "custom"), and gw (an
+// authored model object with provider "gateway").
+const STRING_MODELS = FIXTURE_STRING_MODELS;
+
+describe("staticModelIdsFromBuildOutput", () => {
+  test("reads every string model from the compiled agent manifest of eve 1.0 to 1.10", () => {
+    // eve flattens nested subagents into the root's `subagents` list and keeps
+    // each one's compiled config under `agent`.
+    expect(
+      staticModelIdsFromBuildOutput({
+        compiledManifest: JSON.stringify(compiledManifest),
+        agentEntry: null,
+      }),
+    ).toEqual(STRING_MODELS);
+  });
+
+  test("reads every string model from the agent entry of eve 1.11", () => {
+    // eve 1.11 stopped writing the manifest; the same compiled configs are
+    // the `nodes` of the graph its agent entry module embeds, root first.
+    expect(
+      staticModelIdsFromBuildOutput({
+        compiledManifest: null,
+        agentEntry: agentEntryModule(agentEntryGraph),
+      }),
+    ).toEqual(STRING_MODELS);
   });
 
   test("leaves out authored model objects, which never call the injected provider", () => {
     // Both carry a `source`: eve loads the object from the Agent's module and
     // calls it directly, whether its provider is external or AI Gateway.
-    const ids = collectStaticModelIds(compiledManifest);
-    expect(ids).not.toContain("custom/private-model");
-    expect(ids).not.toContain("gateway/vendor/gw-object");
+    for (const output of [
+      { compiledManifest: JSON.stringify(compiledManifest), agentEntry: null },
+      { compiledManifest: null, agentEntry: agentEntryModule(agentEntryGraph) },
+    ]) {
+      const ids = staticModelIdsFromBuildOutput(output);
+      expect(ids).not.toContain("custom/private-model");
+      expect(ids).not.toContain("gateway/vendor/gw-object");
+    }
   });
 
-  test("finds nothing to check in a manifest it does not recognize", () => {
-    expect(collectStaticModelIds(undefined)).toEqual([]);
-    expect(collectStaticModelIds({ config: { dynamicModel: true } })).toEqual([]);
+  test("finds no models in an Agent whose models are all chosen at run time", () => {
+    expect(
+      staticModelIdsFromBuildOutput({
+        compiledManifest: null,
+        agentEntry: agentEntryModule({ nodes: { __root__: { config: { dynamicModel: true } } } }),
+      }),
+    ).toEqual([]);
+  });
+
+  test("cannot read build output it does not recognize, rather than finding no models", () => {
+    for (const output of [
+      { compiledManifest: null, agentEntry: null },
+      { compiledManifest: "{", agentEntry: null },
+      { compiledManifest: JSON.stringify({ kind: "something-else" }), agentEntry: null },
+      { compiledManifest: null, agentEntry: "export default {};\n" },
+      { compiledManifest: null, agentEntry: agentEntryModule({ graph: {} }) },
+      {
+        compiledManifest: null,
+        agentEntry: agentEntryModule(agentEntryGraph).replace(
+          "createAgentEntry({",
+          "createAgentEntry({,",
+        ),
+      },
+    ]) {
+      expect(staticModelIdsFromBuildOutput(output)).toBeNull();
+    }
   });
 });
 
@@ -56,6 +105,32 @@ describe("validateModelGatewayModels", () => {
       }),
     ).resolves.toEqual({ status: "skipped" });
     expect(listModels).not.toHaveBeenCalled();
+  });
+
+  test("fails the deploy when the Agent's models could not be read from the build", async () => {
+    // An unreadable build output is not an Agent with no models: skipping
+    // the check would let every model the gateway does not offer reach a
+    // live turn unchecked.
+    const listModels = vi.fn();
+    const result = await validateModelGatewayModels({ env: active, modelIds: null, listModels });
+    expect(result).toEqual({ status: "unreadable", baseUrl: "https://llm.example/v1" });
+    expect(listModels).not.toHaveBeenCalled();
+    expect(modelGatewayValidationFails(result)).toBe(true);
+    expect(modelGatewayValidationLog(result)).toEqual([
+      "ERROR: could not read the Agent's model IDs from eve's build output, so they cannot be checked against the Model Gateway at https://llm.example/v1. This is an Eveland defect for an eve version it hosts; report it with the build log.",
+    ]);
+    expect(modelGatewayValidationFails(result) && modelGatewayValidationError(result).message).toBe(
+      "Could not read the Agent's model IDs to check them against the Model Gateway at https://llm.example/v1. See the build log.",
+    );
+  });
+
+  test("needs no model IDs from a project that uses no Model Gateway", async () => {
+    await expect(
+      validateModelGatewayModels({
+        env: { ...active, [MODEL_GATEWAY_ENV.kind]: "" },
+        modelIds: null,
+      }),
+    ).resolves.toEqual({ status: "skipped" });
   });
 
   test("checks the models with the project's own key", async () => {
