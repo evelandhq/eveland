@@ -88,12 +88,13 @@ key 是项目自己的 `AI_GATEWAY_API_KEY`，不是保留变量。
 
 ## 7. 部署时检查
 
-构建出带 provider 的 Release 后，Worker 从 eve 的编译产物（`.output/.eve/compile/compiled-agent-manifest.json`）读出所有以字符串写的模型 ID：根 Agent 和每个子 Agent（包括嵌套的）的 `model` 与 `compaction.model`，再用**这个项目的 `AI_GATEWAY_API_KEY`** 向网关列出模型。每条日志都写明网关地址。
+构建出带 provider 的 Release 后，Worker 从 eve 的编译产物读出所有以字符串写的模型 ID（eve 1.0 到 1.10 写在 `.output/.eve/compile/compiled-agent-manifest.json`，eve 1.11 嵌在 `.output/.eve/compile/agent-entry.mjs` 里）：根 Agent 和每个子 Agent（包括嵌套的）的 `model` 与 `compaction.model`，再用**这个项目的 `AI_GATEWAY_API_KEY`** 向网关列出模型。每条日志都写明网关地址。
 
 | 情况                              | 结果                                                                                                         |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | 网关拒绝了这把 key（HTTP 401）    | 部署失败：`ERROR: the Model Gateway at <url> rejected this project's AI_GATEWAY_API_KEY`，丢弃这个 Release。 |
 | 列表里缺少某个 ID                 | 部署失败，`ERROR` 里给出最接近的可用 ID，丢弃这个 Release。                                                  |
+| 读不出编译产物                    | 部署失败：`ERROR: could not read the Agent's model IDs from eve's build output`，丢弃这个 Release。          |
 | 项目没有设置 `AI_GATEWAY_API_KEY` | 构建日志写一条 `WARNING`，部署继续，模型调用会在网关那里失败。                                               |
 | 列表接口因其他原因不可用          | 构建日志写一条 `WARNING`，部署继续。                                                                         |
 

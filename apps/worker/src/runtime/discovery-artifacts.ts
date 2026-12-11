@@ -38,20 +38,29 @@ export function parseEveInfoOutput(output: string): unknown {
   }
 }
 
-/** eve's compiled agent manifest; read only for the static model IDs it names. */
+/**
+ * Where `eve build` leaves the compiled configuration of the root agent and
+ * every subagent, read only for the static model IDs they name: eve 1.0 to
+ * 1.10 write it as a JSON manifest, eve 1.11 embeds it in the agent entry
+ * module. A build writes exactly one of them.
+ */
 export const COMPILED_AGENT_MANIFEST_RELEASE_PATH =
   ".output/.eve/compile/compiled-agent-manifest.json";
+export const AGENT_ENTRY_RELEASE_PATH = ".output/.eve/compile/agent-entry.mjs";
 
-export async function readReleaseStaticModelIds(releaseDir: string): Promise<string[]> {
-  try {
-    return collectStaticModelIds(
-      JSON.parse(
-        await readFile(path.join(releaseDir, COMPILED_AGENT_MANIFEST_RELEASE_PATH), "utf8"),
-      ),
-    );
-  } catch {
-    return [];
-  }
+/** The raw build output the static model IDs are read from; null where absent. */
+export type CompiledAgentOutput = {
+  compiledManifest: string | null;
+  agentEntry: string | null;
+};
+
+export async function readReleaseStaticModelIds(releaseDir: string): Promise<string[] | null> {
+  const read = (relativePath: string) =>
+    readFile(path.join(releaseDir, relativePath), "utf8").catch(() => null);
+  return staticModelIdsFromBuildOutput({
+    compiledManifest: await read(COMPILED_AGENT_MANIFEST_RELEASE_PATH),
+    agentEntry: await read(AGENT_ENTRY_RELEASE_PATH),
+  });
 }
 
 /**
@@ -116,34 +125,75 @@ async function readResolvedEveVersion(releaseDir: string): Promise<string | null
 }
 
 /**
- * The string model IDs in eve's compiled agent manifest, root first,
- * deduplicated: each agent's `config.model` and `config.compaction.model`,
- * for the root and for every declared subagent. eve flattens nested
- * subagents into the root's `subagents` list and keeps each one's compiled
- * config under `agent`.
+ * The string model IDs the build compiled, root first, deduplicated: each
+ * agent's `config.model` and `config.compaction.model`, for the root and for
+ * every declared subagent, nested ones included.
  *
  * Only a model authored as a string reaches the injected default provider.
  * An authored model object -- whatever its provider, AI Gateway included --
  * is loaded from the Agent's module and called directly; eve marks it with a
  * `source`, and it is left out. A dynamically selected model compiles to
  * `dynamicModel` and cannot be known before it runs.
+ *
+ * Null when neither output is there in a shape recognized here: that is not
+ * an Agent without models, and the caller must not treat it as one.
  */
-export function collectStaticModelIds(manifest: unknown): string[] {
+export function staticModelIdsFromBuildOutput(output: CompiledAgentOutput): string[] | null {
+  const configs =
+    output.compiledManifest !== null
+      ? manifestAgentConfigs(parseJson(output.compiledManifest))
+      : output.agentEntry !== null
+        ? agentEntryConfigs(output.agentEntry)
+        : null;
+  if (configs === null) return null;
   const ids = new Set<string>();
-  const collect = (agent: unknown): void => {
-    if (!isRecord(agent) || !isRecord(agent.config)) return;
-    for (const model of [agent.config.model, recordField(agent.config.compaction, "model")]) {
+  for (const config of configs) {
+    for (const model of [config.model, recordField(config.compaction, "model")]) {
       const id = stringModelIdOf(model);
       if (id) ids.add(id);
     }
-  };
-  collect(manifest);
-  if (isRecord(manifest) && Array.isArray(manifest.subagents)) {
-    for (const subagent of manifest.subagents) {
-      if (isRecord(subagent)) collect(subagent.agent);
-    }
   }
   return [...ids];
+}
+
+/**
+ * eve 1.0 to 1.10: the root's config, then each subagent's, which eve
+ * flattens into the root's `subagents` list with its config under `agent`.
+ */
+function manifestAgentConfigs(manifest: unknown): Record<string, unknown>[] | null {
+  if (!isRecord(manifest) || !isRecord(manifest.config)) return null;
+  const configs = [manifest.config];
+  for (const subagent of Array.isArray(manifest.subagents) ? manifest.subagents : []) {
+    const config = recordField(recordField(subagent, "agent"), "config");
+    if (isRecord(config)) configs.push(config);
+  }
+  return configs;
+}
+
+/**
+ * eve 1.11: the agent entry module passes its compiled graph to
+ * `createAgentEntry` as one JSON literal, whose `nodes` hold every agent's
+ * config keyed by node ID, the root as `__root__` and first.
+ */
+function agentEntryConfigs(source: string): Record<string, unknown>[] | null {
+  const opening = "export const agentEntry = createAgentEntry(";
+  const start = source.indexOf(opening);
+  if (start < 0 || source.indexOf(opening, start + 1) >= 0) return null;
+  const end = source.indexOf(");\n", start);
+  if (end < 0) return null;
+  const nodes = recordField(parseJson(source.slice(start + opening.length, end)), "nodes");
+  if (!isRecord(nodes) || !isRecord(recordField(nodes.__root__, "config"))) return null;
+  return Object.values(nodes)
+    .map((node) => recordField(node, "config"))
+    .filter((config): config is Record<string, unknown> => isRecord(config));
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
 }
 
 function stringModelIdOf(model: unknown): string | undefined {

@@ -200,7 +200,7 @@ describe("eve ↔ @evelandhq/workflow-world contract", () => {
     );
     expect(runtime, "runtime affinity guard").toContain("capabilities?.deploymentAffinity");
     const runnableOwner = readFileSync(
-      path.join(eveRoot, "dist/src/execution/session-inbox/runnable-owner.js"),
+      path.join(eveRoot, "dist/src/hosts/workflow/session-inbox/runnable-owner.js"),
       "utf8",
     );
     expect(runnableOwner, "stranded-session guard").toContain(
@@ -222,7 +222,10 @@ describe("eve ↔ @evelandhq/workflow-world contract", () => {
     expect([...worldSource.matchAll(/^\s*hookRetention: \{ active: true \},$/gm)]).toHaveLength(1);
 
     const handoffSteps = readFileSync(
-      path.join(resolveInstalledPackageRoot("eve"), "dist/src/execution/session/handoff-steps.js"),
+      path.join(
+        resolveInstalledPackageRoot("eve"),
+        "dist/src/hosts/workflow/session/handoff-steps.js",
+      ),
       "utf8",
     );
     expect(handoffSteps, "handoff force-claim gate").toContain("hookForceClaim!==!0");
@@ -241,7 +244,10 @@ describe("eve ↔ @evelandhq/workflow-world contract", () => {
     );
 
     const startClaim = readFileSync(
-      path.join(resolveInstalledPackageRoot("eve"), "dist/src/internal/workflow/start-claim.js"),
+      path.join(
+        resolveInstalledPackageRoot("eve"),
+        "dist/src/hosts/workflow/runtime/start-claim.js",
+      ),
       "utf8",
     );
     expect(startClaim, "start-claim gate").toContain("atomicStartHook?.active!==!0");

@@ -11,10 +11,10 @@ import { intersects, satisfies, validRange } from "semver";
  * names -- are asserted against the installed `eve` by the architecture
  * ratchets, so raising the ceiling is a reviewed change that reruns them.
  */
-export const SUPPORTED_EVE_RANGE = ">=1.0.0 <1.10.0";
+export const SUPPORTED_EVE_RANGE = ">=1.0.0 <1.12.0";
 
 /** The newest eve release the compatibility suites ran against. */
-export const VERIFIED_EVE_VERSION = "1.9.0";
+export const VERIFIED_EVE_VERSION = "1.11.0";
 
 /** What the platform reports about one project's or Deployment's Eve. */
 export type EveVersionInfo = {

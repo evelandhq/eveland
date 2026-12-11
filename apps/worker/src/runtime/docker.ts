@@ -6,11 +6,13 @@ import { parseSchedulerDefinitions } from "@evelandhq/agent-scheduler";
 import { rejectedBuildVariablesLog, selectBuildVariables } from "./build-environment.js";
 import { diagnosticCommandOutput } from "./diagnostic-output.js";
 import {
+  AGENT_ENTRY_RELEASE_PATH,
   assertHostedEveVersion,
-  collectStaticModelIds,
+  COMPILED_AGENT_MANIFEST_RELEASE_PATH,
   EVE_INFO_RELEASE_PATH,
   EVE_INFO_SAVE_COMMAND,
   parseEveInfoOutput,
+  staticModelIdsFromBuildOutput,
 } from "./discovery-artifacts.js";
 import { preparedReleaseLogLines, prepareReleaseTree } from "./prepare-release.js";
 import { EXTENSION_INTEGRATOR_RELEASE_PATH } from "./extension-integration.js";
@@ -231,8 +233,9 @@ const readImageDiscoveryScript =
   `try{m=fs.readFileSync("/app/${EVE_INFO_RELEASE_PATH}","utf8")}catch{}` +
   'try{v=require("/app/node_modules/eve/package.json").version}catch{}' +
   'try{d=JSON.parse(fs.readFileSync("/app/.eveland/scheduler/definitions.json","utf8"))}catch{}' +
-  'let c=null;try{c=JSON.parse(fs.readFileSync("/app/.output/.eve/compile/compiled-agent-manifest.json","utf8"))}catch{}' +
-  'process.stdout.write(JSON.stringify({eveInfo:m,resolvedEveVersion:typeof v==="string"?v:null,...Array.isArray(d)?{schedulerDefinitions:d}:{},compiledManifest:c}))';
+  `let c=null;try{c=fs.readFileSync("/app/${COMPILED_AGENT_MANIFEST_RELEASE_PATH}","utf8")}catch{}` +
+  `let e=null;try{e=fs.readFileSync("/app/${AGENT_ENTRY_RELEASE_PATH}","utf8")}catch{}` +
+  'process.stdout.write(JSON.stringify({eveInfo:m,resolvedEveVersion:typeof v==="string"?v:null,...Array.isArray(d)?{schedulerDefinitions:d}:{},compiledManifest:c,agentEntry:e}))';
 
 export async function readImageDiscovery(imageTag: string): Promise<ReleaseDiscovery> {
   const result = await execa(
@@ -254,6 +257,7 @@ export async function readImageDiscovery(imageTag: string): Promise<ReleaseDisco
     resolvedEveVersion: string | null;
     schedulerDefinitions?: unknown;
     compiledManifest?: unknown;
+    agentEntry?: unknown;
   };
   try {
     parsed = JSON.parse(result.stdout) as typeof parsed;
@@ -269,12 +273,15 @@ export async function readImageDiscovery(imageTag: string): Promise<ReleaseDisco
     if (!schedulerDefinitions) {
       throw new Error("Required scheduler definitions are missing or invalid.");
     }
-    const staticModelIds = collectStaticModelIds(parsed.compiledManifest);
     return {
       eveInfo: typeof parsed.eveInfo === "string" ? parseEveInfoOutput(parsed.eveInfo) : null,
       resolvedEveVersion: parsed.resolvedEveVersion,
       schedulerDefinitions,
-      ...(staticModelIds.length > 0 ? { staticModelIds } : {}),
+      staticModelIds: staticModelIdsFromBuildOutput({
+        compiledManifest:
+          typeof parsed.compiledManifest === "string" ? parsed.compiledManifest : null,
+        agentEntry: typeof parsed.agentEntry === "string" ? parsed.agentEntry : null,
+      }),
     };
   } catch (error) {
     throw new Error(
@@ -552,7 +559,7 @@ export function createDockerAdapter(
           schedulerDefinitions: discovery.schedulerDefinitions,
           discovery,
           modelGatewayProvider: observerInjection.modelGateway.status === "injected",
-          ...(discovery.staticModelIds ? { staticModelIds: discovery.staticModelIds } : {}),
+          staticModelIds: discovery.staticModelIds ?? null,
           // Echo what release preparation actually injected — the source of
           // the Release's persisted workflow attestation.
           ...(observerInjection.workflowWorld && input.workflowWorld

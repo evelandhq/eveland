@@ -53,7 +53,9 @@ const INLINED_STABLE_WORKFLOW_CONSTANTS: Record<string, string> = {
 
 function readUnstampedWorkflowConstants(): string[] {
   const evePackage = `${INSTALLED_EVE}/dist/src`;
-  const namesSource = repositoryFile(`${evePackage}/execution/stable-workflow-names.js`);
+  const namesSource = repositoryFile(
+    `${evePackage}/hosts/workflow/runtime/stable-workflow-names.js`,
+  );
   const exportedSet = /STABLE_WORKFLOW_NAMES=new Set\(\[([^\]]+)\]\)/.exec(namesSource)?.[1];
   if (exportedSet === undefined) throw new Error("could not read STABLE_WORKFLOW_NAMES");
   // A member is either a constant or a backticked workflow name; a literal is
@@ -71,7 +73,7 @@ function readUnstampedWorkflowConstants(): string[] {
   });
 
   const builderSource = repositoryFile(
-    `${evePackage}/internal/workflow-bundle/workflow-builders.js`,
+    `${evePackage}/internal/workflow-build/workflow-builders.js`,
   );
   const parameters = readParameterList(builderSource, "async function applyWorkflowTransform(");
   // The set is the list's only default value; eve 1.6 added a parameter

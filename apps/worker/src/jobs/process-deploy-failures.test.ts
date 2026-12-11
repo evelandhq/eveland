@@ -124,17 +124,29 @@ describe("processNextJob", () => {
   test.each([
     {
       case: "does not offer the Agent's model",
+      staticModelIds: ["anthropic/claude-sonnet-4.5"],
+      listsModels: true,
       listGatewayModels: async () => ["anthropic/claude-sonnet-4-5"],
       logLine:
         /ERROR: model anthropic\/claude-sonnet-4\.5 is not offered by the Model Gateway at https:\/\/llm\.example\/v1 .*did you mean anthropic\/claude-sonnet-4-5/,
     },
     {
       case: "rejects the project's key",
+      staticModelIds: ["anthropic/claude-sonnet-4.5"],
+      listsModels: true,
       listGatewayModels: async () => {
         throw new ModelGatewayRequestError("Model Gateway responded with HTTP 401", 401);
       },
       logLine:
         /ERROR: the Model Gateway at https:\/\/llm\.example\/v1 rejected this project's AI_GATEWAY_API_KEY \(HTTP 401\)/,
+    },
+    {
+      case: "cannot be checked because the build's model IDs are unreadable",
+      staticModelIds: null,
+      listsModels: false,
+      listGatewayModels: async () => ["anthropic/claude-sonnet-4.5"],
+      logLine:
+        /ERROR: could not read the Agent's model IDs from eve's build output, so they cannot be checked against the Model Gateway at https:\/\/llm\.example\/v1/,
     },
   ])("fails the deploy, before anything starts, when the Model Gateway $case", async (scenario) => {
     const dataDir = await mkdtemp(path.join(os.tmpdir(), "eveland-missing-model-"));
@@ -182,7 +194,7 @@ describe("processNextJob", () => {
                 releaseRef: "missing-model:image",
                 log: "",
                 modelGatewayProvider: true,
-                staticModelIds: ["anthropic/claude-sonnet-4.5"],
+                staticModelIds: scenario.staticModelIds,
               };
             },
             async startProcess() {
@@ -200,10 +212,14 @@ describe("processNextJob", () => {
         }),
       ).resolves.toBe(true);
 
-      expect(listGatewayModels).toHaveBeenCalledWith({
-        baseUrl: "https://llm.example/v1",
-        apiKey: "sk-project-own",
-      });
+      if (scenario.listsModels) {
+        expect(listGatewayModels).toHaveBeenCalledWith({
+          baseUrl: "https://llm.example/v1",
+          apiKey: "sk-project-own",
+        });
+      } else {
+        expect(listGatewayModels).not.toHaveBeenCalled();
+      }
       await expect(store.getProject(project.id)).resolves.toMatchObject({
         deploymentStatus: "failed",
       });

@@ -3,13 +3,13 @@ title: Eve 兼容性
 description: Eveland 托管哪些 Eve 版本、项目如何声明 Eve，以及版本窗口如何执行。
 ---
 
-Eveland 托管 Eve `>=1.0.0 <1.10.0`，已验证版本为 `1.9.0`。整个 1.x 期间下限固定为 `1.0.0`；验证新的 Minor 只会提高上限，所以构建时在窗口内的 Release 会一直留在窗口内。即使 Eve 在 1.x 内保持稳定 API 兼容，新的 Eve Minor 也要等 Eveland 审阅并对它重跑兼容性测试之后才会被托管。
+Eveland 托管 Eve `>=1.0.0 <1.12.0`，已验证版本为 `1.11.0`。整个 1.x 期间下限固定为 `1.0.0`；验证新的 Minor 只会提高上限，所以构建时在窗口内的 Release 会一直留在窗口内。即使 Eve 在 1.x 内保持稳定 API 兼容，新的 Eve Minor 也要等 Eveland 审阅并对它重跑兼容性测试之后才会被托管。
 
 ## 声明 Eve
 
-在项目 `package.json` 的 `dependencies`（或 `devDependencies`）中声明 `eve`，可以使用任何能解析到窗口内的 npm 范围。`eve init` 生成的 `"^1.9.0"` 可以直接使用，`"~1.9.0"`、`"1.9.0"`、`"1.0.0"`、`"1.x"` 也都可以。无法解析到窗口内的范围（`"0.83.3"`、`"1.0.0-rc.2"`、`"^2.0.0"`）以及不是版本范围的写法（`"latest"`、git URL、`workspace:`）会被拒绝。
+在项目 `package.json` 的 `dependencies`（或 `devDependencies`）中声明 `eve`，可以使用任何能解析到窗口内的 npm 范围。`eve init` 生成的 `"^1.11.0"` 可以直接使用，`"~1.11.0"`、`"1.11.0"`、`"1.0.0"`、`"1.x"` 也都可以。无法解析到窗口内的范围（`"0.83.3"`、`"1.0.0-rc.2"`、`"^2.0.0"`）以及不是版本范围的写法（`"latest"`、git URL、`workspace:`）会被拒绝。
 
-请提交 lockfile。`^1.9.0` 这样的范围会在构建时解析到最新的匹配版本；一旦 Eve 发布了 Eveland 尚未验证的 Minor，没有 lockfile 的构建就会安装它并失败。如果希望没有 lockfile 的构建也停留在已验证的 Minor，请改用 `~1.9.0`。
+请提交 lockfile。`^1.11.0` 这样的范围会在构建时解析到最新的匹配版本；一旦 Eve 发布了 Eveland 尚未验证的 Minor，没有 lockfile 的构建就会安装它并失败。如果希望没有 lockfile 的构建也停留在已验证的 Minor，请改用 `~1.11.0`。
 
 ## 执行
 
@@ -22,7 +22,7 @@ Eveland 托管 Eve `>=1.0.0 <1.10.0`，已验证版本为 `1.9.0`。整个 1.x �
 
 | 组件                                 | 版本                                |
 | ------------------------------------ | ----------------------------------- |
-| Agent 项目中的 Eve                   | `>=1.0.0 <1.10.0`，已验证 `1.9.0`   |
+| Agent 项目中的 Eve                   | `>=1.0.0 <1.12.0`，已验证 `1.11.0`  |
 | Agent 项目中的 `eveland` SDK         | peer 依赖 `eve >=1.0.0 <2.0.0`      |
 | 注入每个新 Release 的 Workflow World | `@evelandhq/workflow-world@2.0.0`   |
 | Worker 运行的沙箱                    | `@evelandhq/sandbox-bwrap` `^2.0.1` |
@@ -43,6 +43,7 @@ Eveland 托管 Eve `>=1.0.0 <1.10.0`，已验证版本为 `1.9.0`。整个 1.x �
 
 - `localDev()` 在 `eve start` 下不放行任何请求；已部署的 Agent 请使用 `evelandIdentity()`、`httpBasic()` 或 OIDC 认证。
 - Eveland 会向每个 Release 注入 bwrap 沙箱。作者编写的沙箱模块保留其 `prepare` 和选择器，但 `DefaultSandbox`、`DockerSandbox`、`VercelSandbox`、`JustBashSandbox` 都会构建 bwrap 环境，因此镜像、Dockerfile 等 Provider 专属选项会被忽略。Eve 1.6 新增了 `HostSandbox`，它不经隔离直接在主机上执行命令；使用它的构建会失败。Eve 1.1 新增了标准沙箱选项 `idleTimeoutMs`；Eveland 会连同 `prepare` 一起保留它，bwrap Provider 会停止空闲会话的沙箱进程并保留其 `/workspace`。
+- 从 Eve 1.10 起，会话的 channel 路由只响应创建会话时记录的调用方。Eveland 调度启动的会话属于 Agent 的运行时主体，如果要让人通过 HTTP 继续或观看这些会话，请用 `eveChannel({ sessionAccess })` 放行。Playground 和开放访问的调用方在每个项目里使用同一个主体，不受影响。
 - `chatgpt()` 模型只能在本地使用：部署环境中没有 Codex 登录。请使用 AI Gateway 或服务端认证的模型。
 - 预构建的 Extension 必须针对 Eve 1.x 构建。
 - Eveland 为它运行的每次构建和每个 Deployment 设置 `EVE_TELEMETRY_DISABLED`。
