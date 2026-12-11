@@ -424,7 +424,8 @@ also builds no local view of the Collector's delivery volume or queue pressure.
 - The Collector has no Docker socket, sources, releases, deployment environments,
   sandbox, Secret store, or host root mount.
 - A missing Collector only degrades telemetry; it does not block Agent start, restart,
-  or cold activation.
+  or cold activation, and it does not delay a stop: pending exports and their retries
+  never keep a stopping Agent process alive.
 - Observability is not a billing ledger; usage records only what Eve/providers
   actually report, and missing values stay missing. A usage row is one
   `usage.recorded`, keyed by `run_key`: a model run's or a context change's record
