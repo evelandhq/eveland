@@ -46,6 +46,16 @@ export type DeploymentActivationOptions = {
   maxDrainRetryMs?: number;
   now?: () => Date;
   waitForHealth?: (input: { host: string; port: number; timeoutMs: number }) => Promise<void>;
+  /**
+   * The caller is a Deployment-scoped job, which the job queue never runs
+   * alongside another one for the same Deployment. Nothing else can then be
+   * starting this Deployment: a RuntimeInstance another lease left `starting`
+   * waits for an `ensure_deployment_running` job queued behind the caller (an
+   * API activation queues one). Waiting for it would hold both until the
+   * timeout, so the caller starts the instance itself, and the queued job
+   * later finds it ready.
+   */
+  runsAsDeploymentJob?: boolean;
 };
 
 export async function ensureDeploymentActive(
@@ -111,6 +121,15 @@ export async function ensureDeploymentActive(
   }
 
   if (claimed.runtimeInstance.status === "ready") return claimed;
+  if (!claimed.starter && options.runsAsDeploymentJob) {
+    try {
+      const ready = await startRuntimeInstance(store, input, claimed.runtimeInstance.id, options);
+      return { ...claimed, runtimeInstance: ready };
+    } catch (error) {
+      await store.releaseActivationLease(claimed.lease.id, now());
+      throw error;
+    }
+  }
   if (claimed.starter) {
     try {
       const ready = await startRuntimeInstance(store, input, claimed.runtimeInstance.id, options);

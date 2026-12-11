@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { serve } from "../../apps/gateway/node_modules/@hono/node-server/dist/index.mjs";
 import { createApp } from "../../apps/api/src/app.js";
+import { waitForRuntimeActivation } from "../../apps/api/src/app-support.js";
 import { createApiActivationClient } from "../../apps/gateway/src/activation-client.js";
 import { createGatewayApp } from "../../apps/gateway/src/app.js";
 import { sealSecret } from "../../packages/core/src/server/sealed-secret.js";
@@ -89,13 +90,16 @@ async function main(): Promise<void> {
       schedulerDispatchSecret: SCHEDULER_DISPATCH_SECRET,
       runtimeActivationLeaseTtlMs: 30_000,
       runtimeActivationWaitTimeoutMs: 30_000,
-      runtimeActivationWaiter: async (claim) => {
+      // Stands in for the worker loop: run the start this activation queued,
+      // then wait for the instance like the API does. The start can be queued
+      // behind a running trigger_schedule for the same Deployment (the World
+      // retrying a delivery the idle stop cut short races the cron run); that
+      // job starts the instance itself, so nothing is claimable here.
+      runtimeActivationWaiter: async (claim, input) => {
         if (claim.runtimeInstance.status === "starting") {
-          assert.equal(await processNextJob(store, "schedule-e2e-activation", jobOptions), true);
+          await processNextJob(store, "schedule-e2e-activation", jobOptions);
         }
-        const current = await store.getRuntimeInstance(claim.runtimeInstance.id);
-        assert.ok(current, "activation RuntimeInstance disappeared");
-        return current;
+        return await waitForRuntimeActivation(store, claim, input);
       },
     });
     apiServer = serve({ fetch: api.fetch, port: 0 });

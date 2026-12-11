@@ -148,6 +148,7 @@ export async function handleTriggerScheduleJob(
         waitForHealth: options.waitForDeployment,
         readyTimeoutMs: Number(process.env.EVELAND_HEALTH_TIMEOUT_MS ?? 15_000),
         leaseTtlMs: maxRuntimeMs,
+        runsAsDeploymentJob: true,
       },
     );
     activationLeaseId = activation.lease.id;
