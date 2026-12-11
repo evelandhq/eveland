@@ -19,7 +19,7 @@ import {
  */
 export const EVELAND_WORKFLOW_WORLD = {
   packageName: "@evelandhq/workflow-world",
-  packageVersion: "2.1.1",
+  packageVersion: "2.1.2",
 } as const;
 
 export type WorkflowWorldBuildConfig = {

@@ -20,7 +20,7 @@
     "@evelandhq/db": "workspace:*",
     "@evelandhq/platform-observability": "workspace:*",
     "@evelandhq/sandbox-bwrap": "^2.0.1",
-    "@evelandhq/workflow-world": "^2.1.1",
+    "@evelandhq/workflow-world": "^2.1.2",
     "@opentelemetry/api": "^1.10.0",
     "esbuild": "^0.28.2",
     "eveland": "workspace:*",

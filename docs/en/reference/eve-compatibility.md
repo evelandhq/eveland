@@ -24,7 +24,7 @@ Nothing after the build re-checks the version: every Release is inside the windo
 | ----------------------------------------------- | ------------------------------------ |
 | Eve, in Agent projects                          | `>=1.0.0 <1.12.0`, verified `1.11.0` |
 | `eveland` SDK, in Agent projects                | peer dependency `eve >=1.0.0 <2.0.0` |
-| Workflow World, injected into every new Release | `@evelandhq/workflow-world@2.1.1`    |
+| Workflow World, injected into every new Release | `@evelandhq/workflow-world@2.1.2`    |
 | Sandbox, run by the worker                      | `@evelandhq/sandbox-bwrap` `^2.0.1`  |
 
 ## Protocol baseline
