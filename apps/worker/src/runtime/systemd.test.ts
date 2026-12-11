@@ -301,7 +301,7 @@ describe("resolveSandboxCacheRoot", () => {
 describe("buildSystemdStartCommand", () => {
   test("serves eve projects on loopback without any bridge hack", () => {
     const command = buildSystemdStartCommand({ hasLockfile: true }, 41000);
-    expect(command).toBe("npx eve start --host 127.0.0.1 --port 41000");
+    expect(command).toBe("exec node_modules/.bin/eve start --host 127.0.0.1 --port 41000");
   });
 });
 

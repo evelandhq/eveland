@@ -229,7 +229,15 @@ export function buildSystemdRunArgs(input: SystemdStartInput): string[] {
 
 export function buildSystemdStartCommand(_context: RuntimeCommandContext, port: number): string {
   // Host process: loopback binding is enough, and Ollama on localhost needs no bridge.
-  return `npx eve start --host 127.0.0.1 --port ${port}`;
+  //
+  // `exec` the Release's own eve bin rather than go through `npx`: the unit's
+  // stop SIGTERMs every process in its cgroup, and `npm exec` forwards a
+  // second SIGTERM to its child. `eve start` reads a second signal as "exit
+  // now" and leaves its built server behind with its stdout and stderr piped
+  // into a process that is gone; that server then spins on the broken pipe
+  // until TimeoutStopSec. Discovery has already refused any Release without
+  // node_modules/eve at a hosted version. See ./shutdown-budget.ts.
+  return `exec node_modules/.bin/eve start --host 127.0.0.1 --port ${port}`;
 }
 
 export function buildReleaseBuildCommand(
