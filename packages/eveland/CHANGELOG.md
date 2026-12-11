@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.0](https://github.com/evelandhq/eveland/compare/eveland-v2.5.0...eveland-v2.6.0) (2026-12-11)
+
+
+### Features
+
+* host eve 1.11 ([#724](https://github.com/evelandhq/eveland/issues/724)) ([b37af43](https://github.com/evelandhq/eveland/commit/b37af4315bd285edfb0fe3c7c15d15998b0ae02a))
+
 ## [2.5.0](https://github.com/evelandhq/eveland/compare/eveland-v2.4.0...eveland-v2.5.0) (2026-12-04)
 
 
