@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.1](https://github.com/evelandhq/eveland/compare/eveland-v2.6.0...eveland-v2.6.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* move every dependency to its latest release and inject workflow-world 2.1.2 ([#729](https://github.com/evelandhq/eveland/issues/729)) ([be4eb33](https://github.com/evelandhq/eveland/commit/be4eb337d10755101d14d7300ba7d1ccfb869712))
+
 ## [2.6.0](https://github.com/evelandhq/eveland/compare/eveland-v2.5.0...eveland-v2.6.0) (2026-12-11)
 
 
