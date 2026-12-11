@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.6.0](https://github.com/evelandhq/eveland/compare/v2.5.0...v2.6.0) (2026-12-11)
+
+
+### Features
+
+* host eve 1.11 ([#724](https://github.com/evelandhq/eveland/issues/724)) ([b37af43](https://github.com/evelandhq/eveland/commit/b37af4315bd285edfb0fe3c7c15d15998b0ae02a))
+
+
+### Bug Fixes
+
+* keep private telemetry from holding a stopping Agent open ([#726](https://github.com/evelandhq/eveland/issues/726)) ([ae18eef](https://github.com/evelandhq/eveland/commit/ae18eef3e36fb187970d5ef4f2bcaf6815ef17a7))
+* stop systemd Deployments without orphaning the eve server ([#725](https://github.com/evelandhq/eveland/issues/725)) ([564ae98](https://github.com/evelandhq/eveland/commit/564ae985e96006af739e120fbcc50362a08037f9))
+
 ## [2.5.0](https://github.com/evelandhq/eveland/compare/v2.4.0...v2.5.0) (2026-12-04)
 
 
