@@ -45,6 +45,8 @@ const SIGNIN_TOKEN = `signin-${SIGNIN_CODE}`;
 const REMOTE_SESSION_ID = "connections-e2e-remote-session";
 const SDK_DIR = fileURLToPath(new URL("../../../../packages/eveland", import.meta.url));
 /** The user the sign-in and memory proofs act as; memory is scoped per user. */
+// Since eve 1.10 a session's routes answer only the callers recorded when it
+// was created, so every read of a session sends the headers that created it.
 const SMOKE_USER = { "x-connections-e2e-user": "connections-e2e-user" };
 const MEMORY_FACT = `memory fact ${randomUUID().slice(0, 8)}`;
 
@@ -432,6 +434,7 @@ async function verifySignIn(
     port,
     sessionId,
     (event) => event.type === "interaction.opened" && signInUrl(event) !== null,
+    SMOKE_USER,
   );
   const authorizeUrl = new URL(signInUrl(opened)!);
   const redirect = new URL(authorizeUrl.searchParams.get("redirect_uri") ?? "");
@@ -450,7 +453,7 @@ async function verifySignIn(
     `sign-in return through the Gateway failed (${returned.status}): ${returnedBody}`,
   );
 
-  const { events } = await readUntilWaiting(port, sessionId, 0);
+  const { events } = await readUntilWaiting(port, sessionId, 0, { headers: SMOKE_USER });
   assert.ok(
     events.some((event) => event.type === "interaction.settled"),
     `sign-in interaction never settled: ${JSON.stringify(events.map((event) => event.type))}`,
@@ -522,7 +525,7 @@ async function verifyRemoteCallback(
  */
 async function saveMemory(port: number): Promise<void> {
   const sessionId = await createSession(port, `Remember: ${MEMORY_FACT}`, SMOKE_USER);
-  const { events } = await readUntilWaiting(port, sessionId, 0);
+  const { events } = await readUntilWaiting(port, sessionId, 0, { headers: SMOKE_USER });
   assert.ok(
     events.some((event) => event.type === "call.settled"),
     `memory save never ran: ${JSON.stringify(events.map((event) => event.type))}`,
@@ -532,7 +535,7 @@ async function saveMemory(port: number): Promise<void> {
 
 async function expectMemory(port: number, label: string): Promise<void> {
   const sessionId = await createSession(port, "What do you remember?", SMOKE_USER);
-  const { events } = await readUntilWaiting(port, sessionId, 0);
+  const { events } = await readUntilWaiting(port, sessionId, 0, { headers: SMOKE_USER });
   assert.ok(
     JSON.stringify(events).includes(`I remember ${MEMORY_FACT}`),
     `memory was not recalled ${label}: ${JSON.stringify(events)}`,
@@ -588,10 +591,11 @@ async function readUntilEvent(
   port: number,
   sessionId: string,
   matches: (event: SessionEvent) => boolean,
+  headers: Record<string, string> = {},
 ): Promise<SessionEvent> {
   const response = await fetch(
     `http://127.0.0.1:${port}/eve/v1/session/${encodeURIComponent(sessionId)}/stream?startIndex=0`,
-    { signal: AbortSignal.timeout(SESSION_STREAM_BUDGET_MS) },
+    { headers, signal: AbortSignal.timeout(SESSION_STREAM_BUDGET_MS) },
   );
   assert.ok(response.ok && response.body, `session stream failed (${response.status})`);
   const reader = response.body.getReader();
@@ -632,11 +636,11 @@ async function readUntilWaiting(
   port: number,
   sessionId: string,
   startIndex: number,
-  options: { subagentName?: string } = {},
+  options: { subagentName?: string; headers?: Record<string, string> } = {},
 ): Promise<{ nextIndex: number; events: SessionEvent[]; subagentCalled: boolean }> {
   const response = await fetch(
     `http://127.0.0.1:${port}/eve/v1/session/${encodeURIComponent(sessionId)}/stream?startIndex=${startIndex}`,
-    { signal: AbortSignal.timeout(SESSION_STREAM_BUDGET_MS) },
+    { headers: options.headers ?? {}, signal: AbortSignal.timeout(SESSION_STREAM_BUDGET_MS) },
   );
   assert.ok(response.ok && response.body, `session stream failed (${response.status})`);
   const reader = response.body.getReader();
