@@ -18,10 +18,10 @@
   "dependencies": {
     "@evelandhq/core": "workspace:*",
     "eve": "catalog:",
-    "openid-client": "^6.8.8"
+    "openid-client": "^6.9.1"
   },
   "devDependencies": {
     "@evelandhq/db": "workspace:*",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   }
 }

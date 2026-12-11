@@ -160,7 +160,7 @@ function declaredWorldSpecVersion(): number {
 
 describe("eve ↔ @evelandhq/workflow-world contract", () => {
   test("pins the platform world and the spec version it declares", () => {
-    expect(worldManifest.version).toBe("2.0.0");
+    expect(worldManifest.version).toBe("2.1.2");
 
     // The reviewed @workflow graph the shared World bundles stays recorded;
     // see the comment above the list.

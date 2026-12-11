@@ -3,7 +3,7 @@ import { createServer, request, type IncomingMessage } from "node:http";
 import { SpanKind } from "@opentelemetry/api";
 import { InMemoryLogRecordExporter } from "@opentelemetry/sdk-logs";
 import { AggregationTemporality, InMemoryMetricExporter } from "@opentelemetry/sdk-metrics";
-import { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
+import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
 import { startPlatformObservability } from "./index.js";
 
 const traceExporter = new InMemorySpanExporter();

@@ -18,7 +18,7 @@ describe("Eveland public website contract", () => {
     expect(packageJson).toContain('"name": "@evelandhq/docs"');
     expect(packageJson).toContain("next build");
     expect(source("../next.config.mjs")).toContain("createMDX");
-    expect(source("../source.config.ts")).toContain('dir: "../../docs"');
+    expect(source("lib/source.ts")).toContain('dir: "../../docs"');
   });
 
   test("targets eveland.ai as a static Workers Assets site", () => {

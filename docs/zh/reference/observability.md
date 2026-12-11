@@ -348,7 +348,7 @@ queue 压力建立本地视图。
   aggregation 必须幂等。创建也包括在内：同一个 Eve session 最初几条事件所在的 batch
   经常重叠，竞争创建其 SessionNode 的输家会重新读取赢家的行，而不是失败。
 - Session 身份由 schema 保证，而不是事后靠合并逻辑补救：`sessions(project_id,
-eve_session_id)` 与 SessionNode 的同名对一样是唯一索引，两条存活的 Session 永远
+  eve_session_id)` 与 SessionNode 的同名对一样是唯一索引，两条存活的 Session 永远
   不能同时认领一个 Eve session。唯一合法的重叠——Playground Session 还没拿到
   Eve id、而 ingest 已经建了 observed placeholder——在写入 id 的那个事务内解决：
   先把 placeholder 折叠进 Playground Session，再写 id。每个可能输掉这对键竞争的

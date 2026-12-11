@@ -42,15 +42,15 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
-    "@ai-sdk/gateway": "4.0.111",
-    "@ai-sdk/openai-compatible": "3.0.82",
-    "@ai-sdk/provider": "4.0.35",
+    "@ai-sdk/gateway": "4.0.166",
+    "@ai-sdk/openai-compatible": "3.0.103",
+    "@ai-sdk/provider": "4.0.40",
     "semver": "^7.8.6"
   },
   "devDependencies": {
-    "@types/semver": "^7.7.1",
+    "@types/semver": "^7.8.0",
     "eve": "1.11.0",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "eve": ">=1.0.0 <2.0.0"

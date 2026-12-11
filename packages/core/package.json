@@ -55,14 +55,14 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "cron-parser": "^5.10.1",
-    "cronstrue": "^3.27.0",
-    "nanoid": "^6.0.1",
+    "cron-parser": "^5.10.7",
+    "cronstrue": "^3.67.0",
+    "nanoid": "^6.0.2",
     "semver": "^7.8.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/semver": "^7.7.1",
-    "vitest": "^5.0.3"
+    "@types/semver": "^7.8.0",
+    "vitest": "^5.1.2"
   }
 }
