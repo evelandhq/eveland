@@ -375,7 +375,7 @@ eve_session_id)` 与 SessionNode 的同名对一样是唯一索引，两条存�
 - Runtime log 在导出前使用既有 diagnostic masking。
 - Collector 没有 Docker socket、source、release、deployment environment、
   sandbox、Secret store 或 host root mount。
-- Collector 缺失只使 telemetry 降级，不阻止 Agent 启动、重启或 cold activation。
+- Collector 缺失只使 telemetry 降级，不阻止 Agent 启动、重启或 cold activation，也不拖慢停止：待发送的导出及其重试绝不会让正在停止的 Agent 进程继续存活。
 - Observability 不是计费账本；usage 只采用 Eve/provider 实际报告的值，缺失保持缺失。一行用量对应一个
   `usage.recorded`，按 `run_key` 去重：Model Run 或 Context Change 的记录以其 Owner 为键，Eve 在自身
   Model Step 之外的花费——`decision`（`decide()`、自动选模型、工具审批）与 `auxiliary`（工具发起的

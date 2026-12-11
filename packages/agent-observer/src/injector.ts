@@ -102,6 +102,10 @@ export function bundleObserverRuntimeEntry(entryPoint: string): Promise<string> 
     format: "esm",
     target: "node22",
     legalComments: "none",
+    // Every timer in the bundle comes out unref'd, so the private providers'
+    // export timeouts and retries never hold a stopping Agent open while the
+    // Collector is down. See ./unref-timers.ts.
+    inject: [fileURLToPath(new URL("./unref-timers.ts", import.meta.url))],
     banner: {
       // The OTel SDK ships CJS modules that require() node builtins; in an ESM
       // bundle esbuild routes those through a shim that needs a real require.
