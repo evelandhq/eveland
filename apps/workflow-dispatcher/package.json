@@ -15,7 +15,7 @@
     "@evelandhq/core": "workspace:*",
     "@evelandhq/db": "workspace:*",
     "@evelandhq/platform-observability": "workspace:*",
-    "@evelandhq/workflow-world": "^2.1.2"
+    "@evelandhq/workflow-world": "^2.1.3"
   },
   "devDependencies": {
     "vitest": "^5.1.2"

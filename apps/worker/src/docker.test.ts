@@ -298,12 +298,12 @@ describe("writeGeneratedDockerfile", () => {
     const buildDir = await mkdtemp(path.join(os.tmpdir(), "eveland-build-"));
     const dockerfilePath = await writeGeneratedDockerfile(buildDir, {
       packageName: "@evelandhq/workflow-world",
-      packageVersion: "2.1.2",
+      packageVersion: "2.1.3",
     });
     const contents = await readFile(dockerfilePath, "utf8");
 
     expect(contents).toContain(
-      "npm install --no-save --package-lock=false --ignore-scripts @evelandhq/workflow-world@2.1.2",
+      "npm install --no-save --package-lock=false --ignore-scripts @evelandhq/workflow-world@2.1.3",
     );
     expect(contents.indexOf("npm install --no-save")).toBeLessThan(
       contents.indexOf("npx eve build"),
