@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.6.1](https://github.com/evelandhq/eveland/compare/v2.6.0...v2.6.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* inject workflow-world 2.1.3 ([#733](https://github.com/evelandhq/eveland/issues/733)) ([6c529bd](https://github.com/evelandhq/eveland/commit/6c529bd68b8a05da8b2b8d4199da22ec101c4cca))
+* move every dependency to its latest release and inject workflow-world 2.1.2 ([#729](https://github.com/evelandhq/eveland/issues/729)) ([be4eb33](https://github.com/evelandhq/eveland/commit/be4eb337d10755101d14d7300ba7d1ccfb869712))
+* start a scheduled run's Deployment when a wake queued the start behind it ([#732](https://github.com/evelandhq/eveland/issues/732)) ([e8de6e3](https://github.com/evelandhq/eveland/commit/e8de6e3109c9a75cf850a927d28b3da5e1d53eb6))
+
 ## [2.6.0](https://github.com/evelandhq/eveland/compare/v2.5.0...v2.6.0) (2026-12-11)
 
 
