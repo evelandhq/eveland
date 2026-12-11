@@ -5,10 +5,15 @@
  *
  * Five layers sit between the stop and the agent's request handler:
  *
- * 1. The runtime. systemd SIGTERMs the whole cgroup, so the `sh -lc` -> `npx`
- *    -> node wrapper chain does not swallow it, and SIGKILLs the unit at
- *    TimeoutStopSec (DEPLOYMENT_STOP_TIMEOUT_SECONDS, set explicitly rather
- *    than inherited from the distribution's DefaultTimeoutStopSec). Docker
+ * 1. The runtime. systemd SIGTERMs the whole cgroup -- `eve start`, which the
+ *    unit's `sh -lc` execs, and the server it spawned -- and SIGKILLs the unit
+ *    at TimeoutStopSec (DEPLOYMENT_STOP_TIMEOUT_SECONDS, set explicitly rather
+ *    than inherited from the distribution's DefaultTimeoutStopSec). There is
+ *    deliberately no `npx` in that chain: `npm exec` would forward a second
+ *    SIGTERM, and `eve start` exits at once on a second signal, orphaning its
+ *    server (see buildSystemdStartCommand). The server itself shrugs off the
+ *    one `eve start` passes on after systemd's: srvx and eve's drain plugin
+ *    are idempotent on SIGTERM. Docker
  *    runs `docker stop --time` with the operator's grace period
  *    (resolveDockerStopGraceSeconds) before it removes the container.
  * 2. `eve start`, which is a supervisor rather than the server: it spawns
