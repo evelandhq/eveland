@@ -1,5 +1,5 @@
 import { SpanKind, type Span } from "@opentelemetry/api";
-import type { BasicTracerProvider } from "@opentelemetry/sdk-trace-base";
+import type { TracerProvider } from "@opentelemetry/sdk-trace";
 import {
   ATTR_ERROR_TYPE,
   ATTR_GEN_AI_AGENT_NAME,
@@ -61,7 +61,7 @@ export function mapAgentTelemetryLifecycle(input: {
   sessionId: string;
   context: AgentTelemetryHookContext;
   state: AgentTelemetryRuntimeState;
-  tracer: ReturnType<BasicTracerProvider["getTracer"]>;
+  tracer: ReturnType<TracerProvider["getTracer"]>;
   metrics: AgentTelemetryMetrics;
   now: () => number;
   capture: RuntimeAgentPolicy["capture"];

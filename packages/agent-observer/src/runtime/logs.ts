@@ -1,6 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
-import { ROOT_CONTEXT, trace, type Attributes, type Span } from "@opentelemetry/api";
-import { SeverityNumber, type LogBody } from "@opentelemetry/api-logs";
+import {
+  ROOT_CONTEXT,
+  SeverityNumber,
+  trace,
+  type AnyValue,
+  type Attributes,
+  type Span,
+} from "@opentelemetry/api";
 import type { LoggerProvider } from "@opentelemetry/sdk-logs";
 import type {
   AgentTelemetryEvent,
@@ -135,7 +141,7 @@ export function emitAgentTelemetryEventLog(input: {
   const severityNumber = severityForEvent(input.eventType, eventData);
   input.logger.emit({
     eventName: `eve.${input.eventType}`,
-    body: body as LogBody,
+    body: body as AnyValue,
     attributes,
     severityNumber,
     severityText: SeverityNumber[severityNumber],

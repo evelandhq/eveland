@@ -10,28 +10,27 @@
     "build": "pnpm generate:llm-pages && next build",
     "build:cloudflare": "pnpm generate:llm-pages && next build",
     "preview:cloudflare": "pnpm build:cloudflare && wrangler dev",
-    "typecheck": "next typegen && fumadocs-mdx && tsc -p tsconfig.json --noEmit",
-    "test": "vitest run src",
-    "postinstall": "fumadocs-mdx"
+    "typecheck": "next typegen && tsc -p tsconfig.json --noEmit",
+    "test": "vitest run src"
   },
   "dependencies": {
-    "fumadocs-core": "16.15.17",
-    "fumadocs-mdx": "15.4.5",
-    "fumadocs-ui": "16.15.17",
-    "lucide-react": "^1.49.0",
-    "next": "^16.4.6",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "fumadocs-core": "16.20.2",
+    "fumadocs-mdx": "16.1.0",
+    "fumadocs-ui": "16.20.2",
+    "lucide-react": "^1.89.0",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.3",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/mdx": "^2.0.14",
-    "@types/node": "^26.6.3",
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "tailwindcss": "^4.3.3",
-    "typescript": "^6.0.3",
-    "vitest": "^5.0.3",
-    "wrangler": "^4.145.0"
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
   }
 }

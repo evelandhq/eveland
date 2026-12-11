@@ -10,7 +10,11 @@ import {
   validateReleaseRelativePath,
   validateScheduleDefinitionFields,
 } from "@evelandhq/core/schedules";
-import ts from "typescript";
+// TypeScript's parser as a library. TypeScript 7 (the native port) no longer
+// ships the JavaScript compiler API, only an unstable IPC API to its binary,
+// so the parser stays on the 6.x line under its own name while the
+// repository typechecks with 7.
+import ts from "typescript6";
 
 const reservedChannelPath = "agent/channels/eveland-scheduler.ts";
 export const SCHEDULER_DEFINITIONS_RELEASE_PATH = ".eveland/scheduler/definitions.json";

@@ -21,10 +21,10 @@ import path from "node:path";
 import { verifyScheduleDispatchCredential } from "@evelandhq/core/server/scheduler-dispatch";
 import { createFixtureEveProject, sharedWorkflowWorldAttestation } from "./process.test-support.js";
 import {
-  BasicTracerProvider,
+  TracerProvider,
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 
 describe("processNextJob", () => {
   test("validates an Eve source before a Project exists", async () => {
@@ -249,8 +249,8 @@ describe("processNextJob", () => {
       async stopProcess() {},
     };
     const spanExporter = new InMemorySpanExporter();
-    const tracerProvider = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(spanExporter)],
+    const tracerProvider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter: spanExporter })],
     });
 
     await expect(

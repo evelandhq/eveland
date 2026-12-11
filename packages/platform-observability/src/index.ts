@@ -1,6 +1,15 @@
-import { context, metrics, trace, type Meter, type Tracer } from "@opentelemetry/api";
+import {
+  context,
+  logs,
+  metrics,
+  SeverityNumber,
+  trace,
+  type AnyValue,
+  type Logger,
+  type Meter,
+  type Tracer,
+} from "@opentelemetry/api";
 import { suppressTracing } from "@opentelemetry/core";
-import { logs, SeverityNumber, type AnyValue, type Logger } from "@opentelemetry/api-logs";
 import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
@@ -10,7 +19,14 @@ import { HttpInstrumentation } from "@opentelemetry/instrumentation-http";
 import { PgInstrumentation } from "@opentelemetry/instrumentation-pg";
 import { RuntimeNodeInstrumentation } from "@opentelemetry/instrumentation-runtime-node";
 import { UndiciInstrumentation } from "@opentelemetry/instrumentation-undici";
-import { defaultResource, resourceFromAttributes, type Resource } from "@opentelemetry/resources";
+import {
+  defaultResource,
+  envDetector,
+  hostDetector,
+  processDetector,
+  resourceFromAttributes,
+  type Resource,
+} from "@opentelemetry/resources";
 import {
   BatchLogRecordProcessor,
   LoggerProvider,
@@ -22,7 +38,7 @@ import {
   type PushMetricExporter,
 } from "@opentelemetry/sdk-metrics";
 import { NodeSDK } from "@opentelemetry/sdk-node";
-import { BatchSpanProcessor, type SpanExporter } from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor, type SpanExporter } from "@opentelemetry/sdk-trace";
 
 const instrumentationName = "@evelandhq/platform-observability";
 const developmentOtlpServiceToken = "eveland-dev-otlp-service-token";
@@ -166,7 +182,7 @@ export function startPlatformObservability(
   const logExporter = input.exporters?.logs ?? new OTLPLogExporter({ url: urls.logs, headers });
   const metricExporter =
     input.exporters?.metrics ?? new OTLPMetricExporter({ url: urls.metrics, headers });
-  const spanProcessor = new BatchSpanProcessor(traceExporter);
+  const spanProcessor = new BatchSpanProcessor({ exporter: traceExporter });
   const logProcessor = new BatchLogRecordProcessor({
     exporter: logExporter,
   });
@@ -176,6 +192,11 @@ export function startPlatformObservability(
   });
   const sdk = new NodeSDK({
     resource: createPlatformResource(input),
+    // Detected attributes override the configured resource, and since SDK 3
+    // the default detectors include a random `service.instance.id`. The
+    // platform names its own instances, so keep the detectors to environment,
+    // process and host.
+    resourceDetectors: [envDetector, processDetector, hostDetector],
     spanProcessors: [spanProcessor],
     logRecordProcessors: [logProcessor],
     metricReaders: [metricReader],

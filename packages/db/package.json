@@ -25,12 +25,12 @@
   },
   "dependencies": {
     "@evelandhq/core": "workspace:*",
-    "drizzle-orm": "^0.45.3",
-    "postgres": "^3.4.9"
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^4.3.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.8",
+    "@electric-sql/pglite": "^0.6.3",
     "drizzle-kit": "^0.31.11",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   }
 }

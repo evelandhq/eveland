@@ -5,10 +5,10 @@ import { resourceFromAttributes } from "@opentelemetry/resources";
 import { BatchLogRecordProcessor, LoggerProvider } from "@opentelemetry/sdk-logs";
 import { MeterProvider, PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics";
 import {
-  BasicTracerProvider,
+  TracerProvider,
   BatchSpanProcessor,
   TraceIdRatioBasedSampler,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import type { PrivateAgentTelemetryExporters, RuntimeAgentPolicy } from "./contracts.js";
 
 const instrumentationScope = "@eveland/eve-runtime";
@@ -39,10 +39,10 @@ export function createAgentTelemetryProviders(input: {
     "eveland.deployment.credential": input.policy.deploymentCredential,
     ...(runtimeInstanceId ? { "eveland.runtime.instance.id": runtimeInstanceId } : {}),
   });
-  const tracerProvider = new BasicTracerProvider({
+  const tracerProvider = new TracerProvider({
     resource,
     sampler: new TraceIdRatioBasedSampler(input.policy.capture.sampleRatio),
-    spanProcessors: [new BatchSpanProcessor(exporters.traces)],
+    spanProcessors: [new BatchSpanProcessor({ exporter: exporters.traces })],
   });
   const loggerProvider = new LoggerProvider({
     resource,

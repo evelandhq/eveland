@@ -1,5 +1,4 @@
-import { metrics, trace } from "@opentelemetry/api";
-import { logs } from "@opentelemetry/api-logs";
+import { logs, metrics, trace } from "@opentelemetry/api";
 import {
   AggregationTemporality,
   InMemoryMetricExporter,
@@ -12,10 +11,10 @@ import {
   SimpleLogRecordProcessor,
 } from "@opentelemetry/sdk-logs";
 import {
-  BasicTracerProvider,
+  TracerProvider,
   InMemorySpanExporter,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+} from "@opentelemetry/sdk-trace";
 import { afterEach, describe, expect, test } from "vitest";
 import { createPrivateAgentTelemetryRuntime } from "./runtime.js";
 
@@ -28,8 +27,8 @@ afterEach(() => {
 describe("Eveland private telemetry providers", () => {
   test("do not register globally or export any signal through user providers", async () => {
     const userExporter = new InMemorySpanExporter();
-    const userProvider = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(userExporter)],
+    const userProvider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter: userExporter })],
     });
     const userLogExporter = new InMemoryLogRecordExporter();
     const userLoggerProvider = new LoggerProvider({
@@ -52,7 +51,7 @@ describe("Eveland private telemetry providers", () => {
     const evelandMetricExporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
 
     expect(trace.setGlobalTracerProvider(userProvider)).toBe(true);
-    expect(logs.setGlobalLoggerProvider(userLoggerProvider)).toBe(userLoggerProvider);
+    expect(logs.setGlobalLoggerProvider(userLoggerProvider)).toBe(true);
     expect(metrics.setGlobalMeterProvider(userMeterProvider)).toBe(true);
     const evelandRuntime = createPrivateAgentTelemetryRuntime({
       policy: {
