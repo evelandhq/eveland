@@ -199,12 +199,12 @@ test("puts an installed Extension's directory-form subagents on the platform san
   await execFileAsync(process.execPath, [integratorPath], { cwd: releaseDir });
   await execFileAsync(process.execPath, [eveBin, "info", "--json"], { cwd: releaseDir });
 
-  // eve 1.11 compiles every agent's resources into the agent entry's graph,
-  // keyed by node ID; the sandbox is one of them.
+  // eve compiles every agent's resources into the graph its agent entry
+  // exports as `agentEntryData`, keyed by node ID; the sandbox is one of them.
   const entry = await readFile(path.join(releaseDir, ".eve/compile/agent-entry.mjs"), "utf8");
-  const opening = "export const agentEntry = createAgentEntry(";
+  const opening = "export const agentEntryData = ";
   const start = entry.indexOf(opening) + opening.length;
-  const graph = JSON.parse(entry.slice(start, entry.indexOf(");\n", start))) as {
+  const graph = JSON.parse(entry.slice(start, entry.indexOf(";\n", start))) as {
     hostMetadata: { subagents: Array<{ name: string; nodeId: string }> };
     nodes: Record<string, { resources: Array<{ kind: string; source: { sourceId: string } }> }>;
   };

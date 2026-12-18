@@ -1,0 +1,142 @@
+{
+  "hostMetadata": {
+    "subagents": [
+      {
+        "name": "child",
+        "nodeId": "subagents/child",
+        "parentNodeId": "__root__"
+      },
+      {
+        "name": "grand",
+        "nodeId": "subagents/child::subagents/grand",
+        "parentNodeId": "subagents/child"
+      },
+      {
+        "name": "custom",
+        "nodeId": "subagents/custom.ts",
+        "parentNodeId": "__root__"
+      },
+      {
+        "name": "gw",
+        "nodeId": "subagents/gw.ts",
+        "parentNodeId": "__root__"
+      }
+    ]
+  },
+  "nodes": {
+    "__root__": {
+      "config": {
+        "compaction": {
+          "model": {
+            "id": "vendor/compact",
+            "contextWindowTokens": 100000
+          }
+        },
+        "model": {
+          "id": "vendor/root",
+          "contextWindowTokens": 200000
+        },
+        "modelRouting": {
+          "kind": "gateway",
+          "target": "vendor"
+        },
+        "name": "starter-agent",
+        "source": {
+          "logicalPath": "agent.ts",
+          "sourceId": "agent.ts",
+          "sourceKind": "module"
+        }
+      }
+    },
+    "subagents/child": {
+      "config": {
+        "compaction": {},
+        "description": "Child specialist.",
+        "model": {
+          "id": "vendor/child",
+          "contextWindowTokens": 200000
+        },
+        "modelRouting": {
+          "kind": "gateway",
+          "target": "vendor"
+        },
+        "name": "child",
+        "source": {
+          "logicalPath": "agent.ts",
+          "sourceId": "agent.ts",
+          "sourceKind": "module"
+        }
+      }
+    },
+    "subagents/child::subagents/grand": {
+      "config": {
+        "compaction": {},
+        "description": "Nested specialist.",
+        "model": {
+          "id": "vendor/grand",
+          "contextWindowTokens": 200000
+        },
+        "modelRouting": {
+          "kind": "gateway",
+          "target": "vendor"
+        },
+        "name": "grand",
+        "source": {
+          "logicalPath": "agent.ts",
+          "sourceId": "agent.ts",
+          "sourceKind": "module"
+        }
+      }
+    },
+    "subagents/custom.ts": {
+      "config": {
+        "compaction": {},
+        "description": "Custom provider.",
+        "model": {
+          "source": {
+            "logicalPath": "agent.ts",
+            "sourceId": "subagents/custom.ts",
+            "sourceKind": "module"
+          },
+          "id": "custom/private-model",
+          "contextWindowTokens": 200000
+        },
+        "modelRouting": {
+          "kind": "external",
+          "provider": "custom"
+        },
+        "name": "custom",
+        "source": {
+          "logicalPath": "agent.ts",
+          "sourceId": "subagents/custom.ts",
+          "sourceKind": "module"
+        }
+      }
+    },
+    "subagents/gw.ts": {
+      "config": {
+        "compaction": {},
+        "description": "Gateway object.",
+        "model": {
+          "source": {
+            "logicalPath": "agent.ts",
+            "sourceId": "subagents/gw.ts",
+            "sourceKind": "module"
+          },
+          "id": "gateway/vendor/gw-object",
+          "contextWindowTokens": 200000
+        },
+        "modelRouting": {
+          "kind": "gateway",
+          "target": "vendor"
+        },
+        "name": "gw",
+        "source": {
+          "logicalPath": "agent.ts",
+          "sourceId": "subagents/gw.ts",
+          "sourceKind": "module"
+        }
+      }
+    }
+  }
+}

@@ -167,7 +167,9 @@ describe("AgentMessage with several questions from one call", () => {
   // only the newest; the session view holds both. A relayed question's display
   // call is the child's (`origin.call`), while it belongs to the parent call
   // (`subject.callId`).
-  function twoQuestionsFromOneCall(options: { relayed?: boolean; newestAnswered?: boolean } = {}) {
+  function twoQuestionsFromOneCall(
+    options: { relayed?: boolean; newestAnswered?: boolean; bothAnswered?: boolean } = {},
+  ) {
     let line = 0;
     const fact = (type: string, data: Record<string, unknown>, scope?: Record<string, string>) => ({
       type,
@@ -218,7 +220,7 @@ describe("AgentMessage with several questions from one call", () => {
             { turnId: "t" },
           ),
         ),
-        ...(options.newestAnswered
+        ...(options.newestAnswered || options.bothAnswered
           ? [
               fact(
                 "interaction.settled",
@@ -226,6 +228,19 @@ describe("AgentMessage with several questions from one call", () => {
                   interactionId: "second",
                   outcome: "accepted",
                   answer: { interactionId: "second", text: "two" },
+                },
+                { turnId: "t" },
+              ),
+            ]
+          : []),
+        ...(options.bothAnswered
+          ? [
+              fact(
+                "interaction.settled",
+                {
+                  interactionId: "first",
+                  outcome: "accepted",
+                  answer: { interactionId: "first", text: "one" },
                 },
                 { turnId: "t" },
               ),
@@ -282,6 +297,21 @@ describe("AgentMessage with several questions from one call", () => {
       expect(screen.getByText("first question")).toBeTruthy();
       expect(screen.getByText("second question")).toBeTruthy();
       expect(inputs.map((input) => input.disabled)).toEqual([false, true]);
+    });
+
+    test(`shows each question ${asked} once after both were answered`, () => {
+      // eve 1.17 and later also give a relayed question that is not the
+      // newest a standalone interaction part; the call already lists it.
+      const open = twoQuestionsFromOneCall({ relayed, newestAnswered: true });
+      const props = { canRespond: () => true, isStreaming: true, onAnswers: vi.fn() };
+      const { rerender } = render(
+        <AgentMessage {...props} message={open.message} view={open.view} />,
+      );
+      const answered = twoQuestionsFromOneCall({ relayed, bothAnswered: true });
+      rerender(<AgentMessage {...props} message={answered.message} view={answered.view} />);
+
+      expect(screen.getAllByText("first question")).toHaveLength(1);
+      expect(screen.getAllByText("second question")).toHaveLength(1);
     });
   }
 });

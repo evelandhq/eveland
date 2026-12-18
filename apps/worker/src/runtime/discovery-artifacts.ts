@@ -41,8 +41,8 @@ export function parseEveInfoOutput(output: string): unknown {
 /**
  * Where `eve build` leaves the compiled configuration of the root agent and
  * every subagent, read only for the static model IDs they name: eve 1.0 to
- * 1.10 write it as a JSON manifest, eve 1.11 embeds it in the agent entry
- * module. A build writes exactly one of them.
+ * 1.10 write it as a JSON manifest, eve 1.11 and later embed it in the agent
+ * entry module. A build writes exactly one of them.
  */
 export const COMPILED_AGENT_MANIFEST_RELEASE_PATH =
   ".output/.eve/compile/compiled-agent-manifest.json";
@@ -171,17 +171,28 @@ function manifestAgentConfigs(manifest: unknown): Record<string, unknown>[] | nu
 }
 
 /**
- * eve 1.11: the agent entry module passes its compiled graph to
- * `createAgentEntry` as one JSON literal, whose `nodes` hold every agent's
- * config keyed by node ID, the root as `__root__` and first.
+ * The agent entry module's compiled graph is one JSON literal, whose `nodes`
+ * hold every agent's config keyed by node ID, the root as `__root__` and
+ * first. eve 1.11 passes it to `createAgentEntry` inline; eve 1.12 and later
+ * export it as `agentEntryData` for the portable bundle to call
+ * `createAgentEntry` with. The graph is the same either way.
  */
+const AGENT_ENTRY_GRAPH_LAYOUTS = [
+  { opening: "export const agentEntry = createAgentEntry(", closing: ");\n" },
+  { opening: "export const agentEntryData = ", closing: ";\n" },
+] as const;
+
 function agentEntryConfigs(source: string): Record<string, unknown>[] | null {
-  const opening = "export const agentEntry = createAgentEntry(";
-  const start = source.indexOf(opening);
-  if (start < 0 || source.indexOf(opening, start + 1) >= 0) return null;
-  const end = source.indexOf(");\n", start);
-  if (end < 0) return null;
-  const nodes = recordField(parseJson(source.slice(start + opening.length, end)), "nodes");
+  const graphs = AGENT_ENTRY_GRAPH_LAYOUTS.flatMap(({ opening, closing }) => {
+    const start = source.indexOf(opening);
+    if (start < 0) return [];
+    // A module naming its graph twice cannot say which one the build runs.
+    if (source.indexOf(opening, start + 1) >= 0) return [undefined];
+    const end = source.indexOf(closing, start + opening.length);
+    return [end < 0 ? undefined : parseJson(source.slice(start + opening.length, end))];
+  });
+  if (graphs.length !== 1) return null;
+  const nodes = recordField(graphs[0], "nodes");
   if (!isRecord(nodes) || !isRecord(recordField(nodes.__root__, "config"))) return null;
   return Object.values(nodes)
     .map((node) => recordField(node, "config"))

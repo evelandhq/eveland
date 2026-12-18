@@ -95,7 +95,7 @@ describe("Eve observer hook compatibility", () => {
         channels: expect.arrayContaining(["eve"]),
       });
 
-      // eve 1.11 compiles the graph into its agent entry module; the root's
+      // eve compiles the graph into its agent entry module; the root's
       // host metadata names its remote agents and workspace resources, and
       // its resources carry each packaged skill.
       const graph = agentEntryGraph(await readFile(info.artifacts.agentEntry, "utf8"));
@@ -151,11 +151,13 @@ type AgentEntryGraph = {
   >;
 };
 
-/** The compiled graph eve 1.11's agent entry passes to `createAgentEntry` as one JSON literal. */
+/** The compiled graph eve 1.12 and later export from the agent entry as one JSON literal. */
 function agentEntryGraph(source: string): AgentEntryGraph {
-  const opening = "export const agentEntry = createAgentEntry(";
-  const start = source.indexOf(opening) + opening.length;
-  return JSON.parse(source.slice(start, source.indexOf(");\n", start))) as AgentEntryGraph;
+  const opening = "export const agentEntryData = ";
+  const start = source.indexOf(opening);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const end = source.indexOf(";\n", start + opening.length);
+  return JSON.parse(source.slice(start + opening.length, end)) as AgentEntryGraph;
 }
 
 async function prepareFixture(): Promise<string> {

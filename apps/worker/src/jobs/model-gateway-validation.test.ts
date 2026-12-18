@@ -3,8 +3,10 @@ import { ModelGatewayRequestError } from "@evelandhq/core/server/model-gateway-c
 import { describe, expect, test, vi } from "vitest";
 
 import agentEntryGraph from "../runtime/__fixtures__/agent-entry.eve-1.11.0.json" with { type: "json" };
+import agentEntryDataGraph from "../runtime/__fixtures__/agent-entry.eve-1.20.0.json" with { type: "json" };
 import compiledManifest from "../runtime/__fixtures__/compiled-agent-manifest.eve-1.0.0.json" with { type: "json" };
 import {
+  agentEntryDataModule,
   agentEntryModule,
   FIXTURE_STRING_MODELS,
 } from "../runtime/compiled-agent-output.test-support.js";
@@ -22,7 +24,7 @@ const active = {
   [MODEL_GATEWAY_ENV.key]: "sk-project",
 };
 
-// Both fixtures are trimmed from a real `eve build` of the same Agent: the
+// Every fixture is trimmed from a real `eve build` of the same Agent: the
 // root names "vendor/root" with compaction model "vendor/compact", and its
 // subagents are child ("vendor/child"), its nested grand ("vendor/grand"),
 // custom (an authored model object with provider "custom"), and gw (an
@@ -52,12 +54,24 @@ describe("staticModelIdsFromBuildOutput", () => {
     ).toEqual(STRING_MODELS);
   });
 
+  test("reads every string model from the agent entry data of eve 1.12 and later", () => {
+    // eve 1.12 moved the graph out of the `createAgentEntry` call into its own
+    // `agentEntryData` export; the compiled configs are unchanged.
+    expect(
+      staticModelIdsFromBuildOutput({
+        compiledManifest: null,
+        agentEntry: agentEntryDataModule(agentEntryDataGraph),
+      }),
+    ).toEqual(STRING_MODELS);
+  });
+
   test("leaves out authored model objects, which never call the injected provider", () => {
     // Both carry a `source`: eve loads the object from the Agent's module and
     // calls it directly, whether its provider is external or AI Gateway.
     for (const output of [
       { compiledManifest: JSON.stringify(compiledManifest), agentEntry: null },
       { compiledManifest: null, agentEntry: agentEntryModule(agentEntryGraph) },
+      { compiledManifest: null, agentEntry: agentEntryDataModule(agentEntryDataGraph) },
     ]) {
       const ids = staticModelIdsFromBuildOutput(output);
       expect(ids).not.toContain("custom/private-model");
@@ -87,6 +101,21 @@ describe("staticModelIdsFromBuildOutput", () => {
           "createAgentEntry({",
           "createAgentEntry({,",
         ),
+      },
+      { compiledManifest: null, agentEntry: agentEntryDataModule({ graph: {} }) },
+      {
+        compiledManifest: null,
+        agentEntry: agentEntryDataModule(agentEntryDataGraph).replace(
+          "agentEntryData = {",
+          "agentEntryData = {,",
+        ),
+      },
+      {
+        // Two graphs cannot both be the one the build ran.
+        compiledManifest: null,
+        agentEntry:
+          agentEntryDataModule(agentEntryDataGraph) +
+          `export const agentEntryData = ${JSON.stringify(agentEntryDataGraph)};\n`,
       },
     ]) {
       expect(staticModelIdsFromBuildOutput(output)).toBeNull();
