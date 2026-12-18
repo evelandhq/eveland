@@ -113,6 +113,28 @@ export function AgentMessage({
   /** The session view, the source of truth for every question a call asks. */
   readonly view?: SessionView;
 }) {
+  // The questions each call was seen owning while open, by call id, so one
+  // that settles keeps its place under the call (the view stops naming its
+  // owner). Kept here rather than per call: a question a call lists must not
+  // render again from a standalone interaction part, which eve 1.17 and later
+  // give every relayed question but the newest.
+  const ownedByCall = useRef(new Map<string, Set<string>>());
+  const listedByCalls = new Set<string>();
+  for (const part of message.parts) {
+    if (part.type !== "tool" || part.kind === "control") continue;
+    let owned = ownedByCall.current.get(part.callId);
+    if (owned === undefined) {
+      owned = new Set();
+      ownedByCall.current.set(part.callId, owned);
+    }
+    if (view !== undefined) {
+      for (const id of ownedOpenQuestionIds(view, part.callId)) owned.add(id);
+    }
+    for (const question of questionsForCall(view, part, owned)) {
+      listedByCalls.add(question.interactionId);
+    }
+  }
+
   const lastTextIndex = message.parts.reduce(
     (last, part, index) => (part.type === "text" ? index : last),
     -1,
@@ -128,11 +150,13 @@ export function AgentMessage({
     >
       <MessageContent>
         {message.parts.map((part, index) =>
-          hasAssistantText && part.type === "reasoning" ? null : (
+          (hasAssistantText && part.type === "reasoning") ||
+          (part.type === "interaction" && listedByCalls.has(part.interactionId)) ? null : (
             <AgentMessagePart
               canRespond={canRespond}
               key={partKey(part, index)}
               onAnswers={onAnswers}
+              ownedByCall={ownedByCall.current}
               part={part}
               showCaret={isStreaming && message.role === "assistant" && index === lastTextIndex}
               view={view}
@@ -147,12 +171,14 @@ export function AgentMessage({
 function AgentMessagePart({
   canRespond,
   onAnswers,
+  ownedByCall,
   part,
   showCaret,
   view,
 }: {
   readonly canRespond: (interaction: Interaction) => boolean;
   readonly onAnswers: AnswerHandler;
+  readonly ownedByCall: ReadonlyMap<string, ReadonlySet<string>>;
   readonly part: EveMessagePart;
   readonly showCaret: boolean;
   readonly view: SessionView | undefined;
@@ -180,6 +206,7 @@ function AgentMessagePart({
         <ToolPartWithQuestions
           canRespond={canRespond}
           onAnswers={onAnswers}
+          owned={ownedByCall.get(part.callId)}
           part={part}
           view={view}
         />
@@ -332,21 +359,18 @@ export function outcomeLabel(interaction: Interaction): string {
 function ToolPartWithQuestions({
   canRespond,
   onAnswers,
+  owned,
   part,
   view,
 }: {
   readonly canRespond: (interaction: Interaction) => boolean;
   readonly onAnswers: AnswerHandler;
+  /** The questions this call was seen owning while open; see AgentMessage. */
+  readonly owned: ReadonlySet<string> | undefined;
   readonly part: EveToolPart;
   readonly view: SessionView | undefined;
 }) {
-  // The questions this call was seen owning while open, so one that settles
-  // keeps its place under the call (the view stops naming its owner).
-  const owned = useRef(new Set<string>());
-  if (view !== undefined) {
-    for (const id of ownedOpenQuestionIds(view, part.callId)) owned.current.add(id);
-  }
-  const questions = questionsForCall(view, part, owned.current);
+  const questions = questionsForCall(view, part, owned);
   if (questions.length === 0) {
     return <ToolCallPart canRespond={canRespond} onAnswers={onAnswers} part={part} />;
   }

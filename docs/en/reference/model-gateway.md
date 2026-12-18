@@ -88,7 +88,7 @@ The provider:
 
 ## 7. Deploy-time check
 
-After building a Release that carries the provider, the Worker reads from eve's compiled output every model ID written as a string (eve 1.0 to 1.10 write it to `.output/.eve/compile/compiled-agent-manifest.json`, eve 1.11 embeds it in `.output/.eve/compile/agent-entry.mjs`): each agent's `model` and `compaction.model`, for the root agent and every subagent, nested ones included. It then lists the gateway's models with **this project's `AI_GATEWAY_API_KEY`**. Every log line names the gateway's address.
+After building a Release that carries the provider, the Worker reads from eve's compiled output every model ID written as a string (eve 1.0 to 1.10 write it to `.output/.eve/compile/compiled-agent-manifest.json`, eve 1.11 and later embed it in `.output/.eve/compile/agent-entry.mjs`): each agent's `model` and `compaction.model`, for the root agent and every subagent, nested ones included. It then lists the gateway's models with **this project's `AI_GATEWAY_API_KEY`**. Every log line names the gateway's address.
 
 | Outcome                                    | Result                                                                                                                          |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |

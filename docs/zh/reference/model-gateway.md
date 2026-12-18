@@ -88,7 +88,7 @@ key 是项目自己的 `AI_GATEWAY_API_KEY`，不是保留变量。
 
 ## 7. 部署时检查
 
-构建出带 provider 的 Release 后，Worker 从 eve 的编译产物读出所有以字符串写的模型 ID（eve 1.0 到 1.10 写在 `.output/.eve/compile/compiled-agent-manifest.json`，eve 1.11 嵌在 `.output/.eve/compile/agent-entry.mjs` 里）：根 Agent 和每个子 Agent（包括嵌套的）的 `model` 与 `compaction.model`，再用**这个项目的 `AI_GATEWAY_API_KEY`** 向网关列出模型。每条日志都写明网关地址。
+构建出带 provider 的 Release 后，Worker 从 eve 的编译产物读出所有以字符串写的模型 ID（eve 1.0 到 1.10 写在 `.output/.eve/compile/compiled-agent-manifest.json`，eve 1.11 及之后嵌在 `.output/.eve/compile/agent-entry.mjs` 里）：根 Agent 和每个子 Agent（包括嵌套的）的 `model` 与 `compaction.model`，再用**这个项目的 `AI_GATEWAY_API_KEY`** 向网关列出模型。每条日志都写明网关地址。
 
 | 情况                              | 结果                                                                                                         |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
