@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.7.0](https://github.com/evelandhq/eveland/compare/v2.6.2...v2.7.0) (2026-12-18)
+
+
+### Features
+
+* host eve 1.20 ([#737](https://github.com/evelandhq/eveland/issues/737)) ([5a95ee4](https://github.com/evelandhq/eveland/commit/5a95ee4417bb99c6fb4186186d4e229d7a96d180))
+
+
+### Bug Fixes
+
+* inject workflow-world 2.3.0 ([#740](https://github.com/evelandhq/eveland/issues/740)) ([875b153](https://github.com/evelandhq/eveland/commit/875b153b0106434774267862ef07eced8c1e763a))
+
 ## [2.6.2](https://github.com/evelandhq/eveland/compare/v2.6.1...v2.6.2) (2026-12-18)
 
 
