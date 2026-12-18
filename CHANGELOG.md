@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.2](https://github.com/evelandhq/eveland/compare/v2.6.1...v2.6.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* inject workflow-world 2.2.0 ([#735](https://github.com/evelandhq/eveland/issues/735)) ([88e65db](https://github.com/evelandhq/eveland/commit/88e65db864065c7165d0f244776a5c3b70ad9d4b))
+
 ## [2.6.1](https://github.com/evelandhq/eveland/compare/v2.6.0...v2.6.1) (2026-12-11)
 
 
