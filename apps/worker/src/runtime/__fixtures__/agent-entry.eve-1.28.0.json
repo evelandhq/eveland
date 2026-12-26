@@ -1,0 +1,90 @@
+{
+  "hostMetadata": {
+    "subagents": [
+      {
+        "name": "grand",
+        "nodeId": "subagents/child::subagents/grand",
+        "parentNodeId": "subagents/child"
+      },
+      {
+        "name": "child",
+        "nodeId": "subagents/child",
+        "parentNodeId": "__root__"
+      }
+    ]
+  },
+  "nodeSlots": {
+    "subagents/child::subagents/grand": {
+      "name": "grand",
+      "configSourceId": "agent.ts",
+      "sandboxSourceId": "eve:defaults:sandbox.ts",
+      "subagents": {}
+    },
+    "subagents/child": {
+      "name": "child",
+      "configSourceId": "agent.ts",
+      "sandboxSourceId": "eve:defaults:sandbox.ts",
+      "subagents": {
+        "grand": {
+          "kind": "node",
+          "nodeId": "subagents/child::subagents/grand"
+        }
+      }
+    },
+    "__root__": {
+      "name": "starter-agent",
+      "configSourceId": "agent.ts",
+      "sandboxSourceId": "sandbox.ts",
+      "subagents": {
+        "child": {
+          "kind": "node",
+          "nodeId": "subagents/child"
+        },
+        "custom": {
+          "kind": "module",
+          "sourceId": "subagents/custom.ts"
+        },
+        "filechild": {
+          "kind": "module",
+          "sourceId": "subagents/filechild.ts"
+        },
+        "gw": {
+          "kind": "module",
+          "sourceId": "subagents/gw.ts"
+        }
+      }
+    }
+  },
+  "staticResources": {
+    "agent.ts": {
+      "model": "vendor/root",
+      "modelContextWindowTokens": 200000,
+      "compaction": {
+        "model": "vendor/compact",
+        "modelContextWindowTokens": 100000
+      }
+    },
+    "instructions.md": {
+      "content": "Hi\n",
+      "role": "system"
+    },
+    "subagents/child::agent.ts": {
+      "description": "c",
+      "model": "vendor/child",
+      "modelContextWindowTokens": 200000
+    },
+    "subagents/child::instructions.md": {
+      "content": "c\n",
+      "role": "system"
+    },
+    "subagents/child::subagents/grand::agent.ts": {
+      "description": "g",
+      "model": "vendor/grand",
+      "modelContextWindowTokens": 200000
+    },
+    "subagents/child::subagents/grand::instructions.md": {
+      "content": "g\n",
+      "role": "system"
+    }
+  }
+}

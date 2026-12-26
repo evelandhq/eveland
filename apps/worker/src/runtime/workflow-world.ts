@@ -19,7 +19,7 @@ import {
  */
 export const EVELAND_WORKFLOW_WORLD = {
   packageName: "@evelandhq/workflow-world",
-  packageVersion: "2.3.0",
+  packageVersion: "2.4.0",
 } as const;
 
 export type WorkflowWorldBuildConfig = {
@@ -68,6 +68,14 @@ export type WorkflowWorldInjectionResult = {
 };
 
 const agentConfigPattern = /^agent\.(?:cts|mts|cjs|mjs|ts|js)$/;
+/**
+ * Not `agent.ts`, the name subagents give their own config. When a subagent's
+ * config holds something eve cannot write as JSON (a model object, a function),
+ * eve 1.26 to 1.28 fall back to the root's compiled config under the bare file
+ * name, and the subagent silently runs with the root's model and without its
+ * own description. A root config under another name leaves nothing to find.
+ */
+const GENERATED_AGENT_CONFIG = "agent.mts";
 const defaultEveAgentModel = "anthropic/claude-sonnet-5";
 
 export function buildWorkflowWorldInstallCommand(
@@ -103,7 +111,7 @@ export async function injectWorkflowWorld(input: {
     );
   }
 
-  const generatedConfigPath = path.join(agentRoot, "agent.ts");
+  const generatedConfigPath = path.join(agentRoot, GENERATED_AGENT_CONFIG);
   let authoredConfigPath: string | undefined;
   let source: string;
   const [authoredConfig] = authoredConfigs;

@@ -139,8 +139,9 @@ Extension Subagent (including nested descendants and consumer overrides) inside 
 installed package in the Release's `node_modules`. That shim is the only file written
 into the package: it carries no runtime copy, and without the platform mount (and
 therefore without a policy) it is inert. Eve's file-form Subagents, local or
-Extension-sourced, have neither a hooks slot nor a sandbox slot of their own, and a
-Release that has one is refused (see [Known limitations](/docs/reference/known-limitations)).
+Extension-sourced, have neither a hooks slot nor a sandbox slot of their own. A Release
+that has one is refused before Eve 1.26; from 1.26 it deploys, and that Subagent's session
+and usage are not recorded (see [Known limitations](/docs/reference/known-limitations)).
 The integration still records the Extension gaps `{kind,path,reason}` in
 `.eveland/observability/extension-coverage-gaps.json`.
 

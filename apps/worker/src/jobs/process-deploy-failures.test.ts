@@ -124,7 +124,7 @@ describe("processNextJob", () => {
   test.each([
     {
       case: "does not offer the Agent's model",
-      staticModelIds: ["anthropic/claude-sonnet-4.5"],
+      staticModels: { ids: ["anthropic/claude-sonnet-4.5"], unnamed: [] },
       listsModels: true,
       listGatewayModels: async () => ["anthropic/claude-sonnet-4-5"],
       logLine:
@@ -132,7 +132,7 @@ describe("processNextJob", () => {
     },
     {
       case: "rejects the project's key",
-      staticModelIds: ["anthropic/claude-sonnet-4.5"],
+      staticModels: { ids: ["anthropic/claude-sonnet-4.5"], unnamed: [] },
       listsModels: true,
       listGatewayModels: async () => {
         throw new ModelGatewayRequestError("Model Gateway responded with HTTP 401", 401);
@@ -142,7 +142,7 @@ describe("processNextJob", () => {
     },
     {
       case: "cannot be checked because the build's model IDs are unreadable",
-      staticModelIds: null,
+      staticModels: null,
       listsModels: false,
       listGatewayModels: async () => ["anthropic/claude-sonnet-4.5"],
       logLine:
@@ -194,7 +194,7 @@ describe("processNextJob", () => {
                 releaseRef: "missing-model:image",
                 log: "",
                 modelGatewayProvider: true,
-                staticModelIds: scenario.staticModelIds,
+                staticModels: scenario.staticModels,
               };
             },
             async startProcess() {
@@ -228,6 +228,69 @@ describe("processNextJob", () => {
       expect(logs).not.toContain("sk-project-own");
       expect(removedReleases).toEqual(["missing-model:image"]);
       await expect(access(buildDir!)).rejects.toMatchObject({ code: "ENOENT" });
+    } finally {
+      vi.unstubAllEnvs();
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  test("fails the deploy, before anything starts, when a schedule is written inside agent.ts", async () => {
+    const dataDir = await mkdtemp(path.join(os.tmpdir(), "eveland-inline-schedule-"));
+    vi.stubEnv("EVELAND_DATA_DIR", dataDir);
+    const store = createTestStore();
+    const sourcePath = await createFixtureEveProject();
+    const project = await store.createProject({
+      name: "Inline Schedule Agent",
+      importKind: "zip",
+      sourcePath,
+    });
+    const importJob = await store.claimNextJob("worker-a");
+    await store.completeJob(importJob!.id);
+    await store.recordSourceRevision({
+      projectId: project.id,
+      kind: "zip",
+      sourcePath,
+      summary: {},
+      envVars: [],
+      files: [],
+    });
+    await store.enqueueJob(project.id, "build_deploy");
+    const removedReleases: string[] = [];
+
+    try {
+      await expect(
+        processNextJob(store, "worker-a", {
+          appSecretKey: "eveland-test-secret-key-00000000",
+          runtime: {
+            name: "docker",
+            async buildRelease() {
+              return {
+                releaseRef: "inline-schedule:image",
+                log: "",
+                schedulerDefinitions: [],
+                discovery: { eveInfo: { schedules: ["nightly"] }, resolvedEveVersion: "1.28.0" },
+              };
+            },
+            async startProcess() {
+              throw new Error("startProcess must not run");
+            },
+            async stopProcess() {
+              throw new Error("stopProcess must not run");
+            },
+            async removeRelease(releaseRef) {
+              removedReleases.push(releaseRef);
+            },
+          },
+          allocateHostPort: () => 41095,
+        }),
+      ).resolves.toBe(true);
+
+      await expect(store.getProject(project.id)).resolves.toMatchObject({
+        deploymentStatus: "failed",
+      });
+      const logs = (await store.listLogs(project.id)).map((log) => log.line).join("\n");
+      expect(logs).toContain("these would never run: nightly");
+      expect(removedReleases).toEqual(["inline-schedule:image"]);
     } finally {
       vi.unstubAllEnvs();
       await rm(dataDir, { recursive: true, force: true });
@@ -284,7 +347,7 @@ describe("processNextJob", () => {
               releaseRef: "no-provider:image",
               log: "",
               modelGatewayProvider: false,
-              staticModelIds: ["anthropic/claude-sonnet-4.5"],
+              staticModels: { ids: ["anthropic/claude-sonnet-4.5"], unnamed: [] },
             };
           },
           startProcess,

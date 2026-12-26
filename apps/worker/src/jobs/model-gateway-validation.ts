@@ -7,6 +7,7 @@ import {
   ModelGatewayRequestError,
   listGatewayModelIds,
 } from "@evelandhq/core/server/model-gateway-client";
+import type { StaticModels } from "../runtime/types.js";
 
 /**
  * Deploy-time check that the gateway accepts the project's key and offers
@@ -17,10 +18,11 @@ import {
  *
  * Static model IDs come from eve's compiled build output: every model the
  * root agent and its declared subagents name as a string, the ones the
- * injected provider serves (see staticModelIdsFromBuildOutput). An authored model
+ * injected provider serves (see staticModelsFromBuildOutput). An authored model
  * object calls its own provider and is not checked; a dynamically selected
- * model cannot be known before it runs and is not checked. The list is asked
- * for with the project's own AI_GATEWAY_API_KEY, so a per-key model
+ * model cannot be known before it runs and is not checked. Nor is an agent
+ * whose model the build output does not name, which the log says. The list is
+ * asked for with the project's own AI_GATEWAY_API_KEY, so a per-key model
  * restriction on the gateway counts too.
  *
  * Fails the deploy: a key the gateway rejects (HTTP 401), a model the
@@ -35,7 +37,7 @@ import {
 
 export type ModelGatewayValidationResult =
   | { status: "skipped" }
-  | { status: "ok"; checked: string[] }
+  | { status: "ok"; checked: string[]; unnamed: string[] }
   | { status: "no-key"; baseUrl: string }
   | { status: "rejected"; baseUrl: string }
   | { status: "missing"; baseUrl: string; missing: Array<{ id: string; suggestions: string[] }> }
@@ -49,8 +51,8 @@ type FailingResult = Extract<
 
 export async function validateModelGatewayModels(input: {
   env: Readonly<Record<string, string>>;
-  /** Null when the build output could not be read; see staticModelIdsFromBuildOutput. */
-  modelIds: readonly string[] | null;
+  /** Null when the build output could not be read; see staticModelsFromBuildOutput. */
+  models: StaticModels | null;
   listModels?: (input: { baseUrl: string; apiKey: string }) => Promise<string[]>;
 }): Promise<ModelGatewayValidationResult> {
   const kind = input.env[MODEL_GATEWAY_ENV.kind];
@@ -60,8 +62,11 @@ export async function validateModelGatewayModels(input: {
     baseUrl: input.env[MODEL_GATEWAY_ENV.url] ?? null,
   });
   if (!baseUrl) return { status: "skipped" };
-  if (input.modelIds === null) return { status: "unreadable", baseUrl };
-  if (input.modelIds.length === 0) return { status: "skipped" };
+  if (input.models === null) return { status: "unreadable", baseUrl };
+  const { ids, unnamed } = input.models;
+  if (ids.length === 0) {
+    return unnamed.length === 0 ? { status: "skipped" } : { status: "ok", checked: [], unnamed };
+  }
   const apiKey = input.env[MODEL_GATEWAY_ENV.key]?.trim();
   if (!apiKey) return { status: "no-key", baseUrl };
 
@@ -79,11 +84,11 @@ export async function validateModelGatewayModels(input: {
     };
   }
   const available = new Set(offered);
-  const missing = input.modelIds
+  const missing = ids
     .filter((id) => !available.has(id))
     .map((id) => ({ id, suggestions: closestIds(id, offered) }));
   return missing.length === 0
-    ? { status: "ok", checked: [...input.modelIds] }
+    ? { status: "ok", checked: [...ids], unnamed }
     : { status: "missing", baseUrl, missing };
 }
 
@@ -101,7 +106,16 @@ export function modelGatewayValidationLog(result: ModelGatewayValidationResult):
     case "skipped":
       return [];
     case "ok":
-      return [`Model Gateway offers the Agent's models: ${result.checked.join(", ")}`];
+      return [
+        ...(result.checked.length > 0
+          ? [`Model Gateway offers the Agent's models: ${result.checked.join(", ")}`]
+          : []),
+        ...(result.unnamed.length > 0
+          ? [
+              `Not checked against the Model Gateway: ${result.unnamed.join(", ")}. eve's build output does not name the model of an agent whose config holds a model object, a function or a schema, or of a single-file subagent.`,
+            ]
+          : []),
+      ];
     case "no-key":
       return [
         `WARNING: ${MODEL_GATEWAY_ENV.key} is not set, so model calls to the Model Gateway at ${result.baseUrl} will fail. Set it in the project's environment.`,

@@ -42,10 +42,12 @@ describe("Eve schedule compatibility", () => {
       });
       const info = JSON.parse(stdout.slice(stdout.indexOf("{"))) as { schedules: string[] };
 
-      expect(info.schedules).toEqual([
-        "billing/sweep",
+      // eve names a nested schedule by its file alone (`billing/sweep.md`).
+      // Eveland's own schedule keys come from the path.
+      expect([...info.schedules].sort()).toEqual([
         "markdown-task",
         "multi-session",
+        "sweep",
         "zero-session",
       ]);
     } finally {

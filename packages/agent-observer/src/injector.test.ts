@@ -1,5 +1,14 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, test } from "vitest";
@@ -345,6 +354,50 @@ describe("injectExtensionSubagentHooks", () => {
         manifest: manifestWith(path.join(path.dirname(releaseDir), "outside-subagent")),
       }),
     ).rejects.toThrow(/must stay inside the disposable Release directory/);
+  });
+
+  test("accepts the real path of an Extension subagent in a Release reached through a symlink", async () => {
+    const realDir = await realpath(await createRelease());
+    const releaseDir = `${realDir}-linked`;
+    temporaryDirectories.push(releaseDir);
+    await symlink(realDir, releaseDir);
+    await injectObserverHooks({ releaseDir });
+    const agentRoot = path.join(realDir, "node_modules/@acme/crm/dist/extension");
+    const entryPath = path.join(agentRoot, "subagents/reviewer");
+    await mkdir(entryPath, { recursive: true });
+    const manifest = (root: string) => ({
+      agentRoot: root,
+      subagents: [] as unknown[],
+      resolvedExtensions: [] as unknown[],
+    });
+
+    const result = await injectExtensionSubagentHooks({
+      releaseDir,
+      manifest: {
+        ...manifest(path.join(realDir, "agent")),
+        resolvedExtensions: [
+          {
+            namespace: "crm",
+            manifest: {
+              ...manifest(agentRoot),
+              subagents: [
+                {
+                  entryPath,
+                  logicalPath: "subagents/reviewer",
+                  subagentId: "reviewer",
+                  manifest: manifest(entryPath),
+                },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(result.injectedFiles).toEqual([
+      expect.stringMatching(
+        /^node_modules\/@acme\/crm\/dist\/extension\/subagents\/reviewer\/hooks\//,
+      ),
+    ]);
   });
 
   test("rejects bare-parent and symlinked Extension subagent paths that escape the Release", async () => {

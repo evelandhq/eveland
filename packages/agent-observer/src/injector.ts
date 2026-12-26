@@ -425,15 +425,22 @@ function isExtensionSubagentMount(value: unknown): value is ExtensionSubagentMou
   );
 }
 
+/**
+ * A path eve names, as a path under `releaseDir`. eve may name it by its real
+ * path, which differs when the Release is reached through a symlink (a linked
+ * data root, or macOS's `/var`). Either spelling must resolve inside the
+ * Release once every symlink on the way is followed.
+ */
 function resolveReleasePath(releaseDir: string, target: string): string {
   const resolved = path.resolve(target);
-  const canonical = canonicalizeExistingAncestor(resolved);
-  if (!isPathInside(releaseDir, resolved) || !isPathInside(realpathSync(releaseDir), canonical)) {
+  const canonicalRoot = realpathSync(releaseDir);
+  const root = [releaseDir, canonicalRoot].find((candidate) => isPathInside(candidate, resolved));
+  if (root === undefined || !isPathInside(canonicalRoot, canonicalizeExistingAncestor(resolved))) {
     throw new Error(
       `Extension source ${resolved} must stay inside the disposable Release directory ${releaseDir}.`,
     );
   }
-  return resolved;
+  return path.join(releaseDir, path.relative(root, resolved));
 }
 
 function canonicalizeExistingAncestor(target: string): string {

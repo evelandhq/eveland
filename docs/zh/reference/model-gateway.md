@@ -88,7 +88,7 @@ key 是项目自己的 `AI_GATEWAY_API_KEY`，不是保留变量。
 
 ## 7. 部署时检查
 
-构建出带 provider 的 Release 后，Worker 从 eve 的编译产物读出所有以字符串写的模型 ID（eve 1.0 到 1.10 写在 `.output/.eve/compile/compiled-agent-manifest.json`，eve 1.11 及之后嵌在 `.output/.eve/compile/agent-entry.mjs` 里）：根 Agent 和每个子 Agent（包括嵌套的）的 `model` 与 `compaction.model`，再用**这个项目的 `AI_GATEWAY_API_KEY`** 向网关列出模型。每条日志都写明网关地址。
+构建出带 provider 的 Release 后，Worker 从 eve 的编译产物读出所有以字符串写的模型 ID（eve 1.0 到 1.10 写在 `.output/.eve/compile/compiled-agent-manifest.json`，eve 1.11 及之后嵌在 `.output/.eve/compile/agent-entry.mjs` 里）：根 Agent 及其子 Agent（包括嵌套的）的 `model` 与 `compaction.model`，再用**这个项目的 `AI_GATEWAY_API_KEY`** 向网关列出模型。每条日志都写明网关地址。
 
 | 情况                              | 结果                                                                                                         |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -99,6 +99,8 @@ key 是项目自己的 `AI_GATEWAY_API_KEY`，不是保留变量。
 | 列表接口因其他原因不可用          | 构建日志写一条 `WARNING`，部署继续。                                                                         |
 
 模型对象不检查，因为它们不经过网关。动态选择的模型无法静态检查，不在范围内。
+
+从 eve 1.26 起，只有能完整写成 JSON 的 Agent 配置才会进入编译产物。因此，配置中任何位置含有模型对象、函数或 schema（例如 `outputSchema`）的 Agent，以及所有单文件子 Agent，都不会被检查，即使它的模型是字符串。构建日志会列出它们：`Not checked against the Model Gateway: …`，部署继续。
 
 ---
 

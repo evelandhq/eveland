@@ -88,7 +88,7 @@ The provider:
 
 ## 7. Deploy-time check
 
-After building a Release that carries the provider, the Worker reads from eve's compiled output every model ID written as a string (eve 1.0 to 1.10 write it to `.output/.eve/compile/compiled-agent-manifest.json`, eve 1.11 and later embed it in `.output/.eve/compile/agent-entry.mjs`): each agent's `model` and `compaction.model`, for the root agent and every subagent, nested ones included. It then lists the gateway's models with **this project's `AI_GATEWAY_API_KEY`**. Every log line names the gateway's address.
+After building a Release that carries the provider, the Worker reads from eve's compiled output every model ID written as a string (eve 1.0 to 1.10 write it to `.output/.eve/compile/compiled-agent-manifest.json`, eve 1.11 and later embed it in `.output/.eve/compile/agent-entry.mjs`): each agent's `model` and `compaction.model`, for the root agent and its subagents, nested ones included. It then lists the gateway's models with **this project's `AI_GATEWAY_API_KEY`**. Every log line names the gateway's address.
 
 | Outcome                                    | Result                                                                                                                          |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -99,6 +99,8 @@ After building a Release that carries the provider, the Worker reads from eve's 
 | The list endpoint is otherwise unavailable | `WARNING` in the build log; the deploy continues.                                                                               |
 
 Model objects are not checked, since they never reach the gateway. Dynamically selected models cannot be checked statically and are out of scope.
+
+From eve 1.26 the compiled output holds an agent's config only when all of it can be written as JSON. An agent whose config has a model object, a function, or a schema (such as `outputSchema`) anywhere in it, and every file-form subagent, is therefore not checked, even if its model is a string. The build log names them: `Not checked against the Model Gateway: …`, and the deploy continues.
 
 ---
 

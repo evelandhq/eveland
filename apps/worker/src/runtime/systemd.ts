@@ -8,7 +8,7 @@ import {
   EVE_INFO_SAVE_COMMAND,
   readReleaseDiscovery,
   readReleaseSchedulerDefinitions,
-  readReleaseStaticModelIds,
+  readReleaseStaticModels,
 } from "./discovery-artifacts.js";
 import { assertReleaseSandboxArtifacts } from "./sandbox-artifacts.js";
 import { injectSandboxModules } from "./sandbox-inject.js";
@@ -607,12 +607,12 @@ export function createSystemdAdapter(
         : undefined;
       const discovery = await readReleaseDiscovery(releaseDir);
       const schedulerDefinitions = await readReleaseSchedulerDefinitions(releaseDir);
-      const staticModelIds = await readReleaseStaticModelIds(releaseDir);
+      const staticModels = await readReleaseStaticModels(releaseDir);
       return {
         releaseRef: releaseDir,
         schedulerDefinitions,
         modelGatewayProvider: observerInjection.modelGateway.status === "injected",
-        staticModelIds,
+        staticModels,
         ...(discovery ? { discovery } : {}),
         // Echo what release preparation actually injected — the source of
         // the Release's persisted workflow attestation.

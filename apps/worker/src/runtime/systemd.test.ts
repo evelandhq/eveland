@@ -72,7 +72,7 @@ vi.mock("./discovery-artifacts.js", async (importOriginal) => ({
     .EVE_INFO_SAVE_COMMAND,
   readReleaseDiscovery: vi.fn().mockResolvedValue(undefined),
   readReleaseSchedulerDefinitions: vi.fn().mockResolvedValue([]),
-  readReleaseStaticModelIds: vi.fn().mockResolvedValue([]),
+  readReleaseStaticModels: vi.fn().mockResolvedValue([]),
 }));
 
 describe("buildSystemdRunArgs", () => {

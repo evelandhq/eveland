@@ -89,15 +89,16 @@ describe("Eve observer hook compatibility", () => {
         instructions: expect.stringContaining("instructions.md"),
         skills: expect.arrayContaining(["compatibility"]),
         tools: expect.any(Array),
-        // eve info names declared subagents; a remote agent is not one.
-        subagents: ["directory-child", "file-child"],
+        // eve info names directory-form subagents only (since eve 1.26, which
+        // compiles a file-form one into its parent); a remote agent is not one.
+        subagents: ["directory-child"],
         schedules: [],
         channels: expect.arrayContaining(["eve"]),
       });
 
-      // eve compiles the graph into its agent entry module; the root's
-      // host metadata names its remote agents and workspace resources, and
-      // its resources carry each packaged skill.
+      // eve compiles the graph into its agent entry module: the root's host
+      // metadata names its remote agents and workspace resources, and a
+      // packaged skill is a static resource its slots point at.
       const graph = agentEntryGraph(await readFile(info.artifacts.agentEntry, "utf8"));
       const root = graph.hostMetadata.nodes.__root__!;
       expect(root.remoteAgents).toContainEqual(
@@ -107,16 +108,11 @@ describe("Eve observer hook compatibility", () => {
           path: "/eve/v1/session",
         }),
       );
-      expect(
-        graph.nodes.__root__!.resources.filter((resource) => resource.kind === "skill"),
-      ).toContainEqual(
-        expect.objectContaining({
-          staticValue: expect.objectContaining({
-            name: "compatibility",
-            sourceKind: "skill-package",
-          }),
-        }),
-      );
+      const skill = graph.nodeSlots.__root__!.skills.compatibility!;
+      expect(graph.staticResources[skill.sourceId]).toMatchObject({
+        description: "Use when asked to run the Eveland skill compatibility procedure.",
+        files: { "references/checklist.md": expect.anything() },
+      });
       const skillRoot = path.join(
         path.dirname(info.artifacts.agentEntry),
         root.workspaceResourceRoot.logicalPath,
@@ -145,13 +141,11 @@ type AgentEntryGraph = {
       }
     >;
   };
-  nodes: Record<
-    string,
-    { resources: Array<{ kind: string; staticValue?: Record<string, unknown> }> }
-  >;
+  nodeSlots: Record<string, { skills: Record<string, { kind: string; sourceId: string }> }>;
+  staticResources: Record<string, unknown>;
 };
 
-/** The compiled graph eve 1.12 and later export from the agent entry as one JSON literal. */
+/** The compiled graph eve 1.26 and later export from the agent entry as one JSON literal. */
 function agentEntryGraph(source: string): AgentEntryGraph {
   const opening = "export const agentEntryData = ";
   const start = source.indexOf(opening);

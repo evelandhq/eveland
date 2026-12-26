@@ -4,13 +4,14 @@ import { describe, expect, test, vi } from "vitest";
 
 import agentEntryGraph from "../runtime/__fixtures__/agent-entry.eve-1.11.0.json" with { type: "json" };
 import agentEntryDataGraph from "../runtime/__fixtures__/agent-entry.eve-1.20.0.json" with { type: "json" };
+import agentEntrySlotsGraph from "../runtime/__fixtures__/agent-entry.eve-1.28.0.json" with { type: "json" };
 import compiledManifest from "../runtime/__fixtures__/compiled-agent-manifest.eve-1.0.0.json" with { type: "json" };
 import {
   agentEntryDataModule,
   agentEntryModule,
   FIXTURE_STRING_MODELS,
 } from "../runtime/compiled-agent-output.test-support.js";
-import { staticModelIdsFromBuildOutput } from "../runtime/discovery-artifacts.js";
+import { staticModelsFromBuildOutput } from "../runtime/discovery-artifacts.js";
 import {
   modelGatewayValidationError,
   modelGatewayValidationFails,
@@ -31,38 +32,91 @@ const active = {
 // authored model object with provider "gateway").
 const STRING_MODELS = FIXTURE_STRING_MODELS;
 
-describe("staticModelIdsFromBuildOutput", () => {
+describe("staticModelsFromBuildOutput", () => {
   test("reads every string model from the compiled agent manifest of eve 1.0 to 1.10", () => {
     // eve flattens nested subagents into the root's `subagents` list and keeps
     // each one's compiled config under `agent`.
     expect(
-      staticModelIdsFromBuildOutput({
+      staticModelsFromBuildOutput({
         compiledManifest: JSON.stringify(compiledManifest),
         agentEntry: null,
       }),
-    ).toEqual(STRING_MODELS);
+    ).toEqual({ ids: STRING_MODELS, unnamed: [] });
   });
 
   test("reads every string model from the agent entry of eve 1.11", () => {
     // eve 1.11 stopped writing the manifest; the same compiled configs are
     // the `nodes` of the graph its agent entry module embeds, root first.
     expect(
-      staticModelIdsFromBuildOutput({
+      staticModelsFromBuildOutput({
         compiledManifest: null,
         agentEntry: agentEntryModule(agentEntryGraph),
       }),
-    ).toEqual(STRING_MODELS);
+    ).toEqual({ ids: STRING_MODELS, unnamed: [] });
   });
 
-  test("reads every string model from the agent entry data of eve 1.12 and later", () => {
+  test("reads every string model from the agent entry data of eve 1.12 to 1.25", () => {
     // eve 1.12 moved the graph out of the `createAgentEntry` call into its own
     // `agentEntryData` export; the compiled configs are unchanged.
     expect(
-      staticModelIdsFromBuildOutput({
+      staticModelsFromBuildOutput({
         compiledManifest: null,
         agentEntry: agentEntryDataModule(agentEntryDataGraph),
       }),
-    ).toEqual(STRING_MODELS);
+    ).toEqual({ ids: STRING_MODELS, unnamed: [] });
+  });
+
+  test("reads every string model from the slots and static configs of eve 1.26 and later", () => {
+    // Bundle format 2 keeps only configs that are plain JSON, with the model as
+    // a bare string. It names a file-form subagent's module, never its model.
+    expect(
+      staticModelsFromBuildOutput({
+        compiledManifest: null,
+        agentEntry: agentEntryDataModule(agentEntrySlotsGraph, 2),
+      }),
+    ).toEqual({
+      ids: STRING_MODELS,
+      unnamed: ["subagents/custom.ts", "subagents/filechild.ts", "subagents/gw.ts"],
+    });
+  });
+
+  test("names the agents whose config eve 1.26 and later leave out, with the models it kept", () => {
+    // What a model object, a function or a schema in a config does to it.
+    const { "subagents/child::agent.ts": _child, ...kept } = agentEntrySlotsGraph.staticResources;
+    const { "agent.ts": _root, ...withoutRoot } = kept;
+    const read = (staticResources: unknown) =>
+      staticModelsFromBuildOutput({
+        compiledManifest: null,
+        agentEntry: agentEntryDataModule({ ...agentEntrySlotsGraph, staticResources }, 2),
+      });
+    expect(read(kept)).toMatchObject({
+      ids: ["vendor/root", "vendor/compact", "vendor/grand"],
+      unnamed: expect.arrayContaining(["subagents/child"]),
+    });
+    expect(read(withoutRoot)).toMatchObject({
+      ids: ["vendor/grand"],
+      unnamed: expect.arrayContaining(["root agent", "subagents/child"]),
+    });
+  });
+
+  test("reads the models of subagents written inside an eve 1.26 agent config", () => {
+    expect(
+      staticModelsFromBuildOutput({
+        compiledManifest: null,
+        agentEntry: agentEntryDataModule(
+          {
+            nodeSlots: { __root__: { configSourceId: "agent.mts", subagents: {} } },
+            staticResources: {
+              "agent.mts": {
+                model: "vendor/root",
+                subagents: { inl: { description: "i", model: "vendor/inline" } },
+              },
+            },
+          },
+          2,
+        ),
+      }),
+    ).toEqual({ ids: ["vendor/root", "vendor/inline"], unnamed: [] });
   });
 
   test("leaves out authored model objects, which never call the injected provider", () => {
@@ -72,8 +126,9 @@ describe("staticModelIdsFromBuildOutput", () => {
       { compiledManifest: JSON.stringify(compiledManifest), agentEntry: null },
       { compiledManifest: null, agentEntry: agentEntryModule(agentEntryGraph) },
       { compiledManifest: null, agentEntry: agentEntryDataModule(agentEntryDataGraph) },
+      { compiledManifest: null, agentEntry: agentEntryDataModule(agentEntrySlotsGraph, 2) },
     ]) {
-      const ids = staticModelIdsFromBuildOutput(output);
+      const { ids } = staticModelsFromBuildOutput(output)!;
       expect(ids).not.toContain("custom/private-model");
       expect(ids).not.toContain("gateway/vendor/gw-object");
     }
@@ -81,11 +136,11 @@ describe("staticModelIdsFromBuildOutput", () => {
 
   test("finds no models in an Agent whose models are all chosen at run time", () => {
     expect(
-      staticModelIdsFromBuildOutput({
+      staticModelsFromBuildOutput({
         compiledManifest: null,
         agentEntry: agentEntryModule({ nodes: { __root__: { config: { dynamicModel: true } } } }),
       }),
-    ).toEqual([]);
+    ).toEqual({ ids: [], unnamed: [] });
   });
 
   test("cannot read build output it does not recognize, rather than finding no models", () => {
@@ -103,6 +158,7 @@ describe("staticModelIdsFromBuildOutput", () => {
         ),
       },
       { compiledManifest: null, agentEntry: agentEntryDataModule({ graph: {} }) },
+      { compiledManifest: null, agentEntry: agentEntryDataModule({ nodeSlots: {} }, 2) },
       {
         compiledManifest: null,
         agentEntry: agentEntryDataModule(agentEntryDataGraph).replace(
@@ -118,7 +174,7 @@ describe("staticModelIdsFromBuildOutput", () => {
           `export const agentEntryData = ${JSON.stringify(agentEntryDataGraph)};\n`,
       },
     ]) {
-      expect(staticModelIdsFromBuildOutput(output)).toBeNull();
+      expect(staticModelsFromBuildOutput(output)).toBeNull();
     }
   });
 });
@@ -129,7 +185,7 @@ describe("validateModelGatewayModels", () => {
     await expect(
       validateModelGatewayModels({
         env: { ...active, [MODEL_GATEWAY_ENV.kind]: "" },
-        modelIds: ["a/b"],
+        models: { ids: ["a/b"], unnamed: [] },
         listModels,
       }),
     ).resolves.toEqual({ status: "skipped" });
@@ -141,7 +197,7 @@ describe("validateModelGatewayModels", () => {
     // the check would let every model the gateway does not offer reach a
     // live turn unchecked.
     const listModels = vi.fn();
-    const result = await validateModelGatewayModels({ env: active, modelIds: null, listModels });
+    const result = await validateModelGatewayModels({ env: active, models: null, listModels });
     expect(result).toEqual({ status: "unreadable", baseUrl: "https://llm.example/v1" });
     expect(listModels).not.toHaveBeenCalled();
     expect(modelGatewayValidationFails(result)).toBe(true);
@@ -153,11 +209,29 @@ describe("validateModelGatewayModels", () => {
     );
   });
 
+  test("deploys an Agent whose models are not named, and says which were not checked", async () => {
+    // Its models may be objects that call their own provider, so neither a key
+    // nor the gateway's list says anything about them.
+    const listModels = vi.fn();
+    const result = await validateModelGatewayModels({
+      env: active,
+      models: { ids: [], unnamed: ["root agent", "subagents/quick.ts"] },
+      listModels,
+    });
+    expect(listModels).not.toHaveBeenCalled();
+    expect(modelGatewayValidationFails(result)).toBe(false);
+    expect(modelGatewayValidationLog(result)).toEqual([
+      expect.stringMatching(
+        /^Not checked against the Model Gateway: root agent, subagents\/quick\.ts\./,
+      ),
+    ]);
+  });
+
   test("needs no model IDs from a project that uses no Model Gateway", async () => {
     await expect(
       validateModelGatewayModels({
         env: { ...active, [MODEL_GATEWAY_ENV.kind]: "" },
-        modelIds: null,
+        models: null,
       }),
     ).resolves.toEqual({ status: "skipped" });
   });
@@ -167,10 +241,10 @@ describe("validateModelGatewayModels", () => {
     await expect(
       validateModelGatewayModels({
         env: active,
-        modelIds: ["anthropic/claude-sonnet-4.5"],
+        models: { ids: ["anthropic/claude-sonnet-4.5"], unnamed: [] },
         listModels,
       }),
-    ).resolves.toEqual({ status: "ok", checked: ["anthropic/claude-sonnet-4.5"] });
+    ).resolves.toEqual({ status: "ok", checked: ["anthropic/claude-sonnet-4.5"], unnamed: [] });
     expect(listModels).toHaveBeenCalledWith({
       baseUrl: "https://llm.example/v1",
       apiKey: "sk-project",
@@ -186,10 +260,10 @@ describe("validateModelGatewayModels", () => {
           [MODEL_GATEWAY_ENV.url]: "",
           [MODEL_GATEWAY_ENV.key]: "vck",
         },
-        modelIds: ["anthropic/claude-sonnet-4.5"],
+        models: { ids: ["anthropic/claude-sonnet-4.5"], unnamed: [] },
         listModels,
       }),
-    ).resolves.toEqual({ status: "ok", checked: ["anthropic/claude-sonnet-4.5"] });
+    ).resolves.toEqual({ status: "ok", checked: ["anthropic/claude-sonnet-4.5"], unnamed: [] });
     expect(listModels).toHaveBeenCalledWith({
       baseUrl: "https://ai-gateway.vercel.sh/v1",
       apiKey: "vck",
@@ -200,7 +274,7 @@ describe("validateModelGatewayModels", () => {
     const listModels = vi.fn();
     const result = await validateModelGatewayModels({
       env: { ...active, [MODEL_GATEWAY_ENV.key]: "" },
-      modelIds: ["anthropic/claude-sonnet-4.5"],
+      models: { ids: ["anthropic/claude-sonnet-4.5"], unnamed: [] },
       listModels,
     });
     expect(result).toEqual({ status: "no-key", baseUrl: "https://llm.example/v1" });
@@ -213,7 +287,7 @@ describe("validateModelGatewayModels", () => {
   test("reports a key the gateway rejects, naming the gateway", async () => {
     const result = await validateModelGatewayModels({
       env: active,
-      modelIds: ["anthropic/claude-sonnet-4.5"],
+      models: { ids: ["anthropic/claude-sonnet-4.5"], unnamed: [] },
       listModels: async () => {
         throw new ModelGatewayRequestError("Model Gateway responded with HTTP 401", 401);
       },
@@ -227,7 +301,7 @@ describe("validateModelGatewayModels", () => {
   test("names each missing model with the closest IDs the gateway does offer", async () => {
     const result = await validateModelGatewayModels({
       env: active,
-      modelIds: ["anthropic/claude-sonnet-4.5", "openai/gpt-5"],
+      models: { ids: ["anthropic/claude-sonnet-4.5", "openai/gpt-5"], unnamed: [] },
       listModels: async () => [
         "anthropic/claude-sonnet-4-5",
         "anthropic/claude-opus-4.1",
@@ -249,7 +323,7 @@ describe("validateModelGatewayModels", () => {
   test("warns instead of failing when the gateway cannot list its models", async () => {
     const result = await validateModelGatewayModels({
       env: active,
-      modelIds: ["anthropic/claude-sonnet-4.5"],
+      models: { ids: ["anthropic/claude-sonnet-4.5"], unnamed: [] },
       listModels: async () => {
         throw new Error("Model Gateway responded with HTTP 503");
       },

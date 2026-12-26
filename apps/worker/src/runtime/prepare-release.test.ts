@@ -132,16 +132,16 @@ export default {
   });
 
   expect(result.workflowWorld).toEqual({
-    agentConfigPath: "agent/agent.ts",
+    agentConfigPath: "agent/agent.mts",
     authoredConfigPath: "agent/eveland-authored-agent.ts",
   });
   await expect(
     readFile(path.join(buildDir, "agent", "eveland-authored-agent.ts"), "utf8"),
   ).resolves.toBe(authoredConfig);
-  await expect(readFile(path.join(buildDir, "agent", "agent.ts"), "utf8")).resolves.toMatch(
+  await expect(readFile(path.join(buildDir, "agent", "agent.mts"), "utf8")).resolves.toMatch(
     /world:\s*"@evelandhq\/workflow-world"/,
   );
-  await expect(readFile(path.join(buildDir, "agent", "agent.ts"), "utf8")).resolves.toContain(
+  await expect(readFile(path.join(buildDir, "agent", "agent.mts"), "utf8")).resolves.toContain(
     'from "./eveland-authored-agent.ts"',
   );
   await expect(readFile(path.join(sourcePath, "agent", "agent.ts"), "utf8")).resolves.toBe(
@@ -175,8 +175,8 @@ test("creates a complete root config when the agent relied on Eve defaults", asy
     },
   });
 
-  expect(result.workflowWorld).toEqual({ agentConfigPath: "agent/agent.ts" });
-  const generated = await readFile(path.join(buildDir, "agent", "agent.ts"), "utf8");
+  expect(result.workflowWorld).toEqual({ agentConfigPath: "agent/agent.mts" });
+  const generated = await readFile(path.join(buildDir, "agent", "agent.mts"), "utf8");
   expect(generated).toContain('model: "anthropic/claude-sonnet-5"');
   expect(generated).toContain('world: "@evelandhq/workflow-world"');
   await expect(readFile(path.join(sourcePath, "agent", "agent.ts"), "utf8")).rejects.toMatchObject({
@@ -211,10 +211,10 @@ test("wraps every Eve-supported authored agent module extension", async () => {
     });
 
     expect(result.workflowWorld).toEqual({
-      agentConfigPath: "agent.ts",
+      agentConfigPath: "agent.mts",
       authoredConfigPath: `eveland-authored-agent.${extension}`,
     });
-    await expect(readFile(path.join(buildDir, "agent.ts"), "utf8")).resolves.toContain(
+    await expect(readFile(path.join(buildDir, "agent.mts"), "utf8")).resolves.toContain(
       `from "./eveland-authored-agent.${extension}"`,
     );
   }

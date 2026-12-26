@@ -3,7 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { unsupportedEveVersionMessage } from "@evelandhq/core/eve-compatibility";
-import { readReleaseDiscovery, readReleaseSchedulerDefinitions } from "./discovery-artifacts.js";
+import {
+  readReleaseDiscovery,
+  readReleaseSchedulerDefinitions,
+  schedulesOutsideFiles,
+} from "./discovery-artifacts.js";
 
 const roots: string[] = [];
 
@@ -59,8 +63,8 @@ test("absent or unparseable eve info records no summary but still reports the in
 test("refuses a build whose installed eve is outside the hosted window, or unreadable", async () => {
   // `^1.0.0` is a valid declaration, but it may install a minor nobody verified.
   const newer = await makeRelease();
-  await installEve(newer, "1.21.0");
-  await expect(readReleaseDiscovery(newer)).rejects.toThrow(unsupportedEveVersionMessage("1.21.0"));
+  await installEve(newer, "1.29.0");
+  await expect(readReleaseDiscovery(newer)).rejects.toThrow(unsupportedEveVersionMessage("1.29.0"));
 
   const candidate = await makeRelease();
   await installEve(candidate, "1.0.0-rc.2");
@@ -111,4 +115,37 @@ test("fails the build when post-integration scheduler definitions are missing", 
   await expect(readReleaseSchedulerDefinitions(releaseDir)).rejects.toThrow(
     /required scheduler definitions/i,
   );
+});
+
+test.each([
+  {
+    case: "a schedule written inside agent.ts",
+    listed: ["sweep", "nightly"],
+    keys: ["billing/sweep"],
+    outside: ["nightly"],
+  },
+  {
+    case: "one that takes the key of a schedule file",
+    listed: ["sweep", "billing/sweep"],
+    keys: ["billing/sweep"],
+    outside: ["sweep"],
+  },
+  {
+    case: "none when eve names nested files by path (eve 1.20)",
+    listed: ["billing/sweep", "sweep"],
+    keys: ["billing/sweep", "sweep"],
+    outside: [],
+  },
+  {
+    case: "none when eve names nested files by file name (eve 1.28)",
+    listed: ["sweep", "crm__sync"],
+    keys: ["billing/sweep", "crm__nightly/sync"],
+    outside: [],
+  },
+])("finds $case", ({ listed, keys, outside }) => {
+  expect(schedulesOutsideFiles({ schedules: listed }, keys)).toEqual(outside);
+});
+
+test("finds no schedule outside files when eve info was not readable", () => {
+  expect(schedulesOutsideFiles(null, ["billing/sweep"])).toEqual([]);
 });
