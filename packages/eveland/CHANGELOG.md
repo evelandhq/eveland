@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.8.0](https://github.com/evelandhq/eveland/compare/eveland-v2.7.0...eveland-v2.8.0) (2026-12-26)
+
+
+### Features
+
+* host eve 1.28 ([#742](https://github.com/evelandhq/eveland/issues/742)) ([12140c5](https://github.com/evelandhq/eveland/commit/12140c544d62180680fe8f81c2a06dc4fe68830f))
+
 ## [2.7.0](https://github.com/evelandhq/eveland/compare/eveland-v2.6.1...eveland-v2.7.0) (2026-12-18)
 
 
