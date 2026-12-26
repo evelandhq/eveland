@@ -128,7 +128,8 @@ global registration，也不对用户 provider 执行 flush 或 shutdown。
 directory-form Extension Subagent（含嵌套后代与 consumer override）。这个 shim 是写进
 该包的唯一文件：它不携带 runtime 副本，没有平台挂载（因而也没有 policy）时不做任何事。
 Eve 的 file-form Subagent（无论本地还是 Extension 来源）既没有自己的 hooks slot，也没有
-自己的沙箱 slot，包含它的 Release 会被拒绝（见[已知限制](/zh/docs/reference/known-limitations)）。
+自己的沙箱 slot。在 Eve 1.26 之前，包含它的 Release 会被拒绝；从 1.26 起可以部署，但不记录
+该 Subagent 的会话和用量（见[已知限制](/zh/docs/reference/known-limitations)）。
 Extension integration 仍会把 Extension 缺口 `{kind,path,reason}` 写入
 `.eveland/observability/extension-coverage-gaps.json`。
 

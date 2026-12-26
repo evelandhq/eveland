@@ -48,12 +48,19 @@ export type ReleaseBuildResult = {
    */
   modelGatewayProvider?: boolean;
   /**
-   * The string model IDs eve compiled (root agent and declared subagents),
+   * The string models eve compiled (root agent and declared subagents),
    * checked against the Model Gateway before launch. Null, or absent, when
    * the build output could not be read: the check then fails rather than
    * passing an Agent it could not see.
    */
-  staticModelIds?: string[] | null;
+  staticModels?: StaticModels | null;
+};
+
+export type StaticModels = {
+  /** Every model ID the build output names as a string, root agent first. */
+  ids: string[];
+  /** The agents whose model the build output does not name (eve 1.26 and later). */
+  unnamed: string[];
 };
 
 export type ReleaseDiscovery = {
@@ -63,8 +70,8 @@ export type ReleaseDiscovery = {
   resolvedEveVersion: string | null;
   /** Post-install definitions, including mounted Extension schedules. */
   schedulerDefinitions?: SchedulerDefinition[];
-  /** Static model IDs from eve's compiled output, where the adapter reads it with discovery; null when unreadable. */
-  staticModelIds?: string[] | null;
+  /** Static models from eve's compiled output, where the adapter reads it with discovery; null when unreadable. */
+  staticModels?: StaticModels | null;
 };
 
 export type ProcessStartInput = {

@@ -134,12 +134,6 @@ describe("Eve compatibility repository contract", () => {
       // tool run, with no run of its own, and unstamped only so a
       // version-stamped Deployment can resolve it.
       "PROGRAM_AGENT_CALL_WORKFLOW_NAME",
-      // The body behind a `bash` command that outlives the tool's foreground
-      // wait (eve 1.6), which eve hands to a task. Registered beside the
-      // `serve` body above and run the same way: inline in the tool run, with
-      // no run of its own, polling the sandbox until the command ends or eve
-      // kills it at 30 minutes.
-      "BASH_JOB_TASK_WORKFLOW_NAME",
       // The owner run behind one event subscription (eve 1.6): an
       // `experimental_events` subscription on an MCP connection, or a
       // subscription to an event a channel emits. Started from inside the
@@ -173,7 +167,7 @@ describe("Eve compatibility repository contract", () => {
     // so the attribute names are read from the bundled JS it ships instead. The
     // minifier renames the constants but keeps the string values, which are the
     // contract; a missing name fails here rather than silently.
-    const compiledEve = globSync(`${INSTALLED_EVE}/dist/src/compiled/**/*.js`, {
+    const compiledEve = globSync(`${INSTALLED_EVE}/dist/vendor/**/*.js`, {
       cwd: repositoryRoot,
     });
     const compiledSource = compiledEve.map((file) => repositoryFile(file)).join("\n");

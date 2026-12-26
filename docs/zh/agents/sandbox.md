@@ -10,7 +10,7 @@ Eveland 上的每个 eve 沙箱，包括内置 `bash`、`read_file`、`write_fil
 - 自己编写的 `agent/sandbox` 模块继续生效。它的 `prepare` 步骤和 `defineSandbox()` 选择器照常运行，`agent/sandbox/workspace/**` 下的工作区种子文件也会复制进去。
 - 内置 provider `DefaultSandbox`、`DockerSandbox`、`VercelSandbox`、`JustBashSandbox` 都改为构建 bubblewrap 环境，因此镜像、Dockerfile 等 provider 专属选项会被忽略。`prepare` 和 `idleTimeoutMs` 会保留。
 - 没有自己沙箱模块的目录式子 Agent（无论属于项目还是已安装的 Extension）都会得到一个打开 bubblewrap 环境的沙箱模块。
-- 只要有沙箱是由其它 provider 准备的，构建就会失败：在辅助文件而非沙箱模块中构建的环境、来自 `eve/sandbox/host` 的 `HostSandbox`（它不经隔离直接在主机上执行命令）、来自 `eve/sandbox/provider` 的自定义 provider、Extension 自带的沙箱，或单文件子 Agent（项目或 Extension 的 `subagents/<name>.ts`）的沙箱。eve 给单文件子 Agent 分配自己的默认沙箱，且没有可替换的槽位，因此请把这类子 Agent 改为目录形式（`subagents/<name>/agent.ts`）。
+- 只要有沙箱是由其它 provider 准备的，构建就会失败：在辅助文件而非沙箱模块中构建的环境、来自 `eve/sandbox/host` 的 `HostSandbox`（它不经隔离直接在主机上执行命令）、来自 `eve/sandbox/provider` 的自定义 provider、Extension 自带的沙箱，或单文件子 Agent（项目或 Extension 的 `subagents/<name>.ts`）的沙箱。在 eve 1.26 之前，每个单文件子 Agent 都有自己的默认沙箱，所以只要存在就会构建失败；从 1.26 起，除非它的文件自己声明，否则没有沙箱。需要沙箱的子 Agent 请改为目录形式（`subagents/<name>/agent.ts`）。
 
 ## 2. 命令能看到什么
 
@@ -71,7 +71,7 @@ await sandbox.setNetworkPolicy({
 - 为了应用规则，平台会自己应答该域名的 TLS 握手，证书由专为这一个沙箱创建的证书颁发机构签发。命令通过常见客户端读取的变量得知要信任它，例如 `SSL_CERT_FILE`、`CURL_CA_BUNDLE`、`GIT_SSL_CAINFO` 和 `NODE_EXTRA_CA_CERTS`。不读取这些变量的客户端（例如 JVM）与带规则的域名握手会失败。
 - 带规则的域名只通过 TLS 以 HTTP/1.1 提供。只支持 HTTP/2 的客户端（例如 gRPC）无法访问。
 - 规则只在当前运行的沙箱内有效。空闲停止之后，该域名在你的代码重新设置策略之前不带规则放行。
-- `forwardURL` 规则会被拒绝。
+- `forwardURL` 规则和 `response` 规则（eve 1.28）会被拒绝。
 
 宿主机无法执行的策略会被拒绝，而不是被降级执行。白名单需要宿主机上有 `nft` 和 `ip`，规则需要 OpenSSL 3；安装器会提供这三者，缺少其中之一时，该策略下的命令会带原因失败。
 

@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { injectObserverHooks } from "@evelandhq/agent-observer";
 import { injectSchedulerAdapter, readSchedulerDefinitions } from "@evelandhq/agent-scheduler";
 import { afterEach, expect, test } from "vitest";
-import { staticModelIdsFromBuildOutput } from "./discovery-artifacts.js";
+import { staticModelsFromBuildOutput } from "./discovery-artifacts.js";
 import { injectExtensionIntegrator } from "./extension-integration.js";
 import { injectSandboxModules } from "./sandbox-inject.js";
 import { resolveProviderDistDir } from "./select.js";
@@ -199,36 +199,32 @@ test("puts an installed Extension's directory-form subagents on the platform san
   await execFileAsync(process.execPath, [integratorPath], { cwd: releaseDir });
   await execFileAsync(process.execPath, [eveBin, "info", "--json"], { cwd: releaseDir });
 
-  // eve compiles every agent's resources into the graph its agent entry
-  // exports as `agentEntryData`, keyed by node ID; the sandbox is one of them.
+  // The graph eve's agent entry exports as `agentEntryData` names, for every
+  // directory-form agent, the module its sandbox comes from.
   const entry = await readFile(path.join(releaseDir, ".eve/compile/agent-entry.mjs"), "utf8");
   const opening = "export const agentEntryData = ";
   const start = entry.indexOf(opening) + opening.length;
   const graph = JSON.parse(entry.slice(start, entry.indexOf(";\n", start))) as {
     hostMetadata: { subagents: Array<{ name: string; nodeId: string }> };
-    nodes: Record<string, { resources: Array<{ kind: string; source: { sourceId: string } }> }>;
+    nodeSlots: Record<string, { sandboxSourceId?: string }>;
   };
   // The Model Gateway's deploy-time check reads the same real module.
-  expect(
-    staticModelIdsFromBuildOutput({ compiledManifest: null, agentEntry: entry }),
-  ).not.toBeNull();
-  const sandboxOfNode = (nodeId: string | undefined) =>
-    graph.nodes[nodeId ?? ""]?.resources.find((resource) => resource.kind === "sandbox")?.source
-      .sourceId;
-  const sandboxOf = (name: string) =>
-    sandboxOfNode(graph.hostMetadata.subagents.find((subagent) => subagent.name === name)?.nodeId);
-  expect(sandboxOfNode("__root__")).toBe("sandbox.js");
+  expect(staticModelsFromBuildOutput({ compiledManifest: null, agentEntry: entry })).not.toBeNull();
+  const nodeOf = (name: string) =>
+    graph.hostMetadata.subagents.find((subagent) => subagent.name === name)?.nodeId;
+  expect(graph.nodeSlots.__root__?.sandboxSourceId).toBe("sandbox.js");
   // The directory-form subagent now loads the generated module; without it,
   // eve gives it its own default sandbox, which the Release check refuses.
-  expect(sandboxOf("crm__reviewer")).toBe("sandbox.js");
+  expect(graph.nodeSlots[nodeOf("crm__reviewer") ?? ""]?.sandboxSourceId).toBe("sandbox.js");
   await expect(
     readFile(
       path.join(extensionPackageRoot, "dist/extension/subagents/reviewer/sandbox.js"),
       "utf8",
     ),
   ).resolves.toContain("../../../../../../.eveland/sandbox-platform/platform.js");
-  // A file-form subagent has no sandbox slot of its own to fill.
-  expect(sandboxOf("crm__quick")).toBe("eve:defaults:sandbox.ts");
+  // A file-form subagent is not an agent of its own in the graph, so eve
+  // prepares no default sandbox for it.
+  expect(nodeOf("crm__quick")).toBeUndefined();
 }, 120_000);
 
 /**

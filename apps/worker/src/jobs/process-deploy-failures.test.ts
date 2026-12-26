@@ -124,7 +124,7 @@ describe("processNextJob", () => {
   test.each([
     {
       case: "does not offer the Agent's model",
-      staticModelIds: ["anthropic/claude-sonnet-4.5"],
+      staticModels: { ids: ["anthropic/claude-sonnet-4.5"], unnamed: [] },
       listsModels: true,
       listGatewayModels: async () => ["anthropic/claude-sonnet-4-5"],
       logLine:
@@ -132,7 +132,7 @@ describe("processNextJob", () => {
     },
     {
       case: "rejects the project's key",
-      staticModelIds: ["anthropic/claude-sonnet-4.5"],
+      staticModels: { ids: ["anthropic/claude-sonnet-4.5"], unnamed: [] },
       listsModels: true,
       listGatewayModels: async () => {
         throw new ModelGatewayRequestError("Model Gateway responded with HTTP 401", 401);
@@ -142,7 +142,7 @@ describe("processNextJob", () => {
     },
     {
       case: "cannot be checked because the build's model IDs are unreadable",
-      staticModelIds: null,
+      staticModels: null,
       listsModels: false,
       listGatewayModels: async () => ["anthropic/claude-sonnet-4.5"],
       logLine:
@@ -194,7 +194,7 @@ describe("processNextJob", () => {
                 releaseRef: "missing-model:image",
                 log: "",
                 modelGatewayProvider: true,
-                staticModelIds: scenario.staticModelIds,
+                staticModels: scenario.staticModels,
               };
             },
             async startProcess() {
@@ -284,7 +284,7 @@ describe("processNextJob", () => {
               releaseRef: "no-provider:image",
               log: "",
               modelGatewayProvider: false,
-              staticModelIds: ["anthropic/claude-sonnet-4.5"],
+              staticModels: { ids: ["anthropic/claude-sonnet-4.5"], unnamed: [] },
             };
           },
           startProcess,

@@ -10,7 +10,7 @@ Every eve sandbox on Eveland, the one behind the built-in `bash`, `read_file`, a
 - An authored `agent/sandbox` module keeps working. Its `prepare` step and its `defineSandbox()` selector run unchanged, and the workspace seeds under `agent/sandbox/workspace/**` are copied in.
 - The built-in providers `DefaultSandbox`, `DockerSandbox`, `VercelSandbox`, and `JustBashSandbox` build the bubblewrap environment instead, so provider-specific options such as an image or a Dockerfile are ignored. `prepare` and `idleTimeoutMs` are kept.
 - A directory-form subagent without a sandbox module of its own, the project's or an installed Extension's, gets one that opens the bubblewrap environment.
-- The build fails if any sandbox was prepared on another provider: an environment built in a helper file rather than the sandbox module, `HostSandbox` from `eve/sandbox/host` (it runs commands on the host without isolation), a custom provider from `eve/sandbox/provider`, a sandbox shipped by an Extension, or the sandbox of a file-form subagent (`subagents/<name>.ts`, the project's or an Extension's). eve gives a file-form subagent its own default sandbox and no slot to replace it, so give such a subagent a directory instead (`subagents/<name>/agent.ts`).
+- The build fails if any sandbox was prepared on another provider: an environment built in a helper file rather than the sandbox module, `HostSandbox` from `eve/sandbox/host` (it runs commands on the host without isolation), a custom provider from `eve/sandbox/provider`, a sandbox shipped by an Extension, or the sandbox of a file-form subagent (`subagents/<name>.ts`, the project's or an Extension's). Before eve 1.26 every file-form subagent has a default sandbox of its own, so any of them fails the build; from 1.26 one has no sandbox unless its file declares it. Give a subagent that needs a sandbox a directory instead (`subagents/<name>/agent.ts`).
 
 ## 2. What commands see
 
@@ -71,7 +71,7 @@ await sandbox.setNetworkPolicy({
 - To apply a rule the platform answers the TLS handshake for that domain itself, with a certificate from an authority made for that one sandbox. Commands are told to trust it through the variables common clients read, such as `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `GIT_SSL_CAINFO`, and `NODE_EXTRA_CA_CERTS`. A client that reads none of them, a JVM for one, fails its handshake with a domain that has rules.
 - A domain with rules is served over HTTP/1.1 and only over TLS. A client that speaks only HTTP/2, as gRPC does, cannot reach it.
 - Rules last for the running sandbox. After an idle stop the domain is allowed without them until your code sets the policy again.
-- `forwardURL` rules are refused.
+- `forwardURL` rules, and `response` rules (eve 1.28), are refused.
 
 A policy the host cannot enforce is refused, not weakened. An allow-list needs `nft` and `ip` on the host, and rules need OpenSSL 3; the installer provides all three, and a command under such a policy fails with the reason when one is missing.
 

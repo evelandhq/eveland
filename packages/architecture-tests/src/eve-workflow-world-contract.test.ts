@@ -160,7 +160,7 @@ function declaredWorldSpecVersion(): number {
 
 describe("eve ↔ @evelandhq/workflow-world contract", () => {
   test("pins the platform world and the spec version it declares", () => {
-    expect(worldManifest.version).toBe("2.3.0");
+    expect(worldManifest.version).toBe("2.4.0");
 
     // The reviewed @workflow graph the shared World bundles stays recorded;
     // see the comment above the list.
@@ -195,7 +195,7 @@ describe("eve ↔ @evelandhq/workflow-world contract", () => {
 
     const eveRoot = resolveInstalledPackageRoot("eve");
     const runtime = readFileSync(
-      path.join(eveRoot, "dist/src/compiled/@workflow/core/runtime.js"),
+      path.join(eveRoot, "dist/vendor/workflow-core-runtime.js"),
       "utf8",
     );
     expect(runtime, "runtime affinity guard").toContain("capabilities?.deploymentAffinity");

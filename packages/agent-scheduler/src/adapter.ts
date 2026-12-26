@@ -700,17 +700,22 @@ function scheduleKeyFromLogicalPath(relativePath: string): string {
   return relativePath.slice(0, -extension.length);
 }
 
+/**
+ * A path eve names, as a path under `releaseDir`. eve may name it by its real
+ * path, which differs when the Release is reached through a symlink (a linked
+ * data root, or macOS's `/var`). Either spelling must resolve inside the
+ * Release once every symlink on the way is followed.
+ */
 function resolveReleaseFile(releaseDir: string, agentRoot: string, logicalPath: string): string {
   const target = path.resolve(agentRoot, logicalPath);
-  if (
-    !isPathInside(releaseDir, target) ||
-    !isPathInside(realpathSync(releaseDir), realpathSync(target))
-  ) {
+  const canonicalRoot = realpathSync(releaseDir);
+  const root = [releaseDir, canonicalRoot].find((candidate) => isPathInside(candidate, target));
+  if (root === undefined || !isPathInside(canonicalRoot, realpathSync(target))) {
     throw new Error(
       `Extension source ${target} must stay inside the disposable Release directory ${releaseDir}.`,
     );
   }
-  return target;
+  return path.join(releaseDir, path.relative(root, target));
 }
 
 function isPathInside(root: string, target: string): boolean {

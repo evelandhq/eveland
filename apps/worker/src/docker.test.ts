@@ -298,12 +298,12 @@ describe("writeGeneratedDockerfile", () => {
     const buildDir = await mkdtemp(path.join(os.tmpdir(), "eveland-build-"));
     const dockerfilePath = await writeGeneratedDockerfile(buildDir, {
       packageName: "@evelandhq/workflow-world",
-      packageVersion: "2.3.0",
+      packageVersion: "2.4.0",
     });
     const contents = await readFile(dockerfilePath, "utf8");
 
     expect(contents).toContain(
-      "npm install --no-save --package-lock=false --ignore-scripts @evelandhq/workflow-world@2.3.0",
+      "npm install --no-save --package-lock=false --ignore-scripts @evelandhq/workflow-world@2.4.0",
     );
     expect(contents.indexOf("npm install --no-save")).toBeLessThan(
       contents.indexOf("npx eve build"),
@@ -460,7 +460,7 @@ describe("createDockerAdapter", () => {
         },
       ],
       // The fake image carries no compiled agent output.
-      staticModelIds: null,
+      staticModels: null,
     });
     expect(result.schedulerDefinitions?.map((definition) => definition.key)).toEqual(["crm__sync"]);
     expect(vi.mocked(execa).mock.calls).toEqual([
@@ -1080,16 +1080,16 @@ describe("readImageDiscovery", () => {
       readDiscoveryFrom({
         ".output/.eve/compile/agent-entry.mjs": agentEntryModule(agentEntryGraph),
       }),
-    ).resolves.toMatchObject({ staticModelIds: FIXTURE_STRING_MODELS });
+    ).resolves.toMatchObject({ staticModels: { ids: FIXTURE_STRING_MODELS, unnamed: [] } });
     await expect(
       readDiscoveryFrom({
         ".output/.eve/compile/compiled-agent-manifest.json": JSON.stringify(compiledManifest),
       }),
-    ).resolves.toMatchObject({ staticModelIds: FIXTURE_STRING_MODELS });
+    ).resolves.toMatchObject({ staticModels: { ids: FIXTURE_STRING_MODELS, unnamed: [] } });
   });
 
   test("reports models it cannot read from the image as unreadable, not as none", async () => {
-    await expect(readDiscoveryFrom({})).resolves.toMatchObject({ staticModelIds: null });
+    await expect(readDiscoveryFrom({})).resolves.toMatchObject({ staticModels: null });
   });
 
   test("fails closed when the image artifact reader cannot run", async () => {

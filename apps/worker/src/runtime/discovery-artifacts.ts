@@ -4,7 +4,7 @@ import {
   isSupportedEveVersion,
   unsupportedEveVersionMessage,
 } from "@evelandhq/core/eve-compatibility";
-import type { ReleaseDiscovery } from "./types.js";
+import type { ReleaseDiscovery, StaticModels } from "./types.js";
 import {
   parseSchedulerDefinitions,
   SCHEDULER_DEFINITIONS_RELEASE_PATH,
@@ -54,10 +54,10 @@ export type CompiledAgentOutput = {
   agentEntry: string | null;
 };
 
-export async function readReleaseStaticModelIds(releaseDir: string): Promise<string[] | null> {
+export async function readReleaseStaticModels(releaseDir: string): Promise<StaticModels | null> {
   const read = (relativePath: string) =>
     readFile(path.join(releaseDir, relativePath), "utf8").catch(() => null);
-  return staticModelIdsFromBuildOutput({
+  return staticModelsFromBuildOutput({
     compiledManifest: await read(COMPILED_AGENT_MANIFEST_RELEASE_PATH),
     agentEntry: await read(AGENT_ENTRY_RELEASE_PATH),
   });
@@ -124,65 +124,72 @@ async function readResolvedEveVersion(releaseDir: string): Promise<string | null
   }
 }
 
+/** Compiled agent configs, and the agents whose config the output leaves out. */
+type AgentConfigs = { configs: Record<string, unknown>[]; unnamed: string[] };
+
 /**
- * The string model IDs the build compiled, root first, deduplicated: each
- * agent's `config.model` and `config.compaction.model`, for the root and for
- * every declared subagent, nested ones included.
+ * The string models the build compiled, root first, deduplicated: each
+ * agent's `model` and `compaction.model`, for the root and for every declared
+ * subagent, nested ones included.
  *
  * Only a model authored as a string reaches the injected default provider.
  * An authored model object -- whatever its provider, AI Gateway included --
- * is loaded from the Agent's module and called directly; eve marks it with a
- * `source`, and it is left out. A dynamically selected model compiles to
- * `dynamicModel` and cannot be known before it runs.
+ * is loaded from the Agent's module and called directly, and it is left out.
+ * A dynamically selected model cannot be known before it runs. Up to eve 1.25
+ * the output marks both (`source`, `dynamicModel`). From eve 1.26 it holds a
+ * config only when all of it can be written as JSON, so an agent that has a
+ * model object, a function or a schema anywhere in its config is reported as
+ * `unnamed`, even if its model is a string.
  *
  * Null when neither output is there in a shape recognized here: that is not
  * an Agent without models, and the caller must not treat it as one.
  */
-export function staticModelIdsFromBuildOutput(output: CompiledAgentOutput): string[] | null {
-  const configs =
+export function staticModelsFromBuildOutput(output: CompiledAgentOutput): StaticModels | null {
+  const agents =
     output.compiledManifest !== null
       ? manifestAgentConfigs(parseJson(output.compiledManifest))
       : output.agentEntry !== null
         ? agentEntryConfigs(output.agentEntry)
         : null;
-  if (configs === null) return null;
-  const ids = new Set<string>();
-  for (const config of configs) {
-    for (const model of [config.model, recordField(config.compaction, "model")]) {
-      const id = stringModelIdOf(model);
-      if (id) ids.add(id);
-    }
-  }
-  return [...ids];
+  if (agents === null) return null;
+  const ids = agents.configs.flatMap(configModelIds);
+  return { ids: [...new Set(ids)], unnamed: agents.unnamed };
+}
+
+/** The string models of one config and, from eve 1.26, of the subagents written inside it. */
+function configModelIds(config: Record<string, unknown>): string[] {
+  const own = [config.model, recordField(config.compaction, "model")].flatMap(
+    (model) => stringModelIdOf(model) ?? [],
+  );
+  const inline = isRecord(config.subagents) ? Object.values(config.subagents) : [];
+  return [...own, ...inline.filter(isRecord).flatMap(configModelIds)];
 }
 
 /**
  * eve 1.0 to 1.10: the root's config, then each subagent's, which eve
  * flattens into the root's `subagents` list with its config under `agent`.
  */
-function manifestAgentConfigs(manifest: unknown): Record<string, unknown>[] | null {
+function manifestAgentConfigs(manifest: unknown): AgentConfigs | null {
   if (!isRecord(manifest) || !isRecord(manifest.config)) return null;
   const configs = [manifest.config];
   for (const subagent of Array.isArray(manifest.subagents) ? manifest.subagents : []) {
     const config = recordField(recordField(subagent, "agent"), "config");
     if (isRecord(config)) configs.push(config);
   }
-  return configs;
+  return { configs, unnamed: [] };
 }
 
 /**
- * The agent entry module's compiled graph is one JSON literal, whose `nodes`
- * hold every agent's config keyed by node ID, the root as `__root__` and
- * first. eve 1.11 passes it to `createAgentEntry` inline; eve 1.12 and later
- * export it as `agentEntryData` for the portable bundle to call
- * `createAgentEntry` with. The graph is the same either way.
+ * The agent entry module's compiled graph is one JSON literal. eve 1.11 passes
+ * it to `createAgentEntry` inline; eve 1.12 and later export it as
+ * `agentEntryData` for the portable bundle to call `createAgentEntry` with.
  */
 const AGENT_ENTRY_GRAPH_LAYOUTS = [
   { opening: "export const agentEntry = createAgentEntry(", closing: ");\n" },
   { opening: "export const agentEntryData = ", closing: ";\n" },
 ] as const;
 
-function agentEntryConfigs(source: string): Record<string, unknown>[] | null {
+function agentEntryConfigs(source: string): AgentConfigs | null {
   const graphs = AGENT_ENTRY_GRAPH_LAYOUTS.flatMap(({ opening, closing }) => {
     const start = source.indexOf(opening);
     if (start < 0) return [];
@@ -192,11 +199,59 @@ function agentEntryConfigs(source: string): Record<string, unknown>[] | null {
     return [end < 0 ? undefined : parseJson(source.slice(start + opening.length, end))];
   });
   if (graphs.length !== 1) return null;
-  const nodes = recordField(graphs[0], "nodes");
-  if (!isRecord(nodes) || !isRecord(recordField(nodes.__root__, "config"))) return null;
-  return Object.values(nodes)
+  return nodeConfigs(graphs[0]) ?? slotConfigs(graphs[0]);
+}
+
+const ROOT_NODE_ID = "__root__";
+
+/** eve 1.11 to 1.25: `nodes` holds every agent's config by node ID, the root first. */
+function nodeConfigs(graph: unknown): AgentConfigs | null {
+  const nodes = recordField(graph, "nodes");
+  if (!isRecord(nodes) || !isRecord(recordField(nodes[ROOT_NODE_ID], "config"))) return null;
+  const configs = Object.values(nodes)
     .map((node) => recordField(node, "config"))
-    .filter((config): config is Record<string, unknown> => isRecord(config));
+    .filter(isRecord);
+  return { configs, unnamed: [] };
+}
+
+/**
+ * eve 1.26 and later (bundle format 2): `nodeSlots` names each directory-form
+ * agent's config module, and `staticResources` holds the ones that are plain
+ * JSON, keyed by that module, prefixed with the node ID for a subagent. A
+ * file-form subagent is never a node, only a module its parent's slots name.
+ */
+function slotConfigs(graph: unknown): AgentConfigs | null {
+  const slots = recordField(graph, "nodeSlots");
+  const resources = recordField(graph, "staticResources");
+  if (!isRecord(slots) || !isRecord(slots[ROOT_NODE_ID]) || !isRecord(resources)) return null;
+  const found: AgentConfigs = { configs: [], unnamed: [] };
+  const subagentIds = Object.keys(slots)
+    .filter((nodeId) => nodeId !== ROOT_NODE_ID)
+    .sort();
+  for (const nodeId of [ROOT_NODE_ID, ...subagentIds]) {
+    const isRoot = nodeId === ROOT_NODE_ID;
+    const slot = slots[nodeId];
+    const sourceId = String(recordField(slot, "configSourceId"));
+    const config = resources[isRoot ? sourceId : `${nodeId}::${sourceId}`];
+    if (isRecord(config)) found.configs.push(config);
+    // A subagent that sets no model runs its parent's; a root without one runs
+    // eve's default, which the output does not name.
+    if (!isRecord(config) || (isRoot && config.model === undefined)) {
+      found.unnamed.push(isRoot ? "root agent" : agentPath(nodeId));
+    }
+    const subagents = recordField(slot, "subagents");
+    for (const subagent of isRecord(subagents) ? Object.values(subagents) : []) {
+      const file = recordField(subagent, "sourceId");
+      if (recordField(subagent, "kind") !== "module" || typeof file !== "string") continue;
+      found.unnamed.push(isRoot ? file : `${agentPath(nodeId)}/${file}`);
+    }
+  }
+  return found;
+}
+
+/** A node ID joins nested agents with `::`; the owner knows them as a path. */
+function agentPath(nodeId: string): string {
+  return nodeId.replaceAll("::", "/");
 }
 
 function parseJson(text: string): unknown {
@@ -208,6 +263,8 @@ function parseJson(text: string): unknown {
 }
 
 function stringModelIdOf(model: unknown): string | undefined {
+  // A string from eve 1.26 on; before, a record that says where it came from.
+  if (typeof model === "string") return model || undefined;
   if (!isRecord(model) || model.source !== undefined) return undefined;
   return typeof model.id === "string" && model.id.length > 0 ? model.id : undefined;
 }

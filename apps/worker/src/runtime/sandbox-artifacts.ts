@@ -50,8 +50,9 @@ export function platformSandboxArtifactsProblem(manifest: unknown): string | nul
     `${PLATFORM_SANDBOX_PROVIDER}: build the environment in the sandbox module itself, from ` +
     `${redirected}, which Eveland redirects. HostSandbox from eve/sandbox/host, environments ` +
     "built in helper files, custom providers from eve/sandbox/provider, and sandboxes shipped by " +
-    "Extensions are not redirected. Neither is the default sandbox eve gives a file-form " +
-    "subagent (subagents/<name>.ts); make such a subagent a directory (subagents/<name>/agent.ts)."
+    "Extensions are not redirected. Neither is the sandbox of a file-form subagent " +
+    "(subagents/<name>.ts), which eve before 1.26 gives every one by default; make such a subagent " +
+    "a directory (subagents/<name>/agent.ts)."
   );
 }
 

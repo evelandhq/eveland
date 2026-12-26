@@ -12,7 +12,7 @@ import {
   EVE_INFO_RELEASE_PATH,
   EVE_INFO_SAVE_COMMAND,
   parseEveInfoOutput,
-  staticModelIdsFromBuildOutput,
+  staticModelsFromBuildOutput,
 } from "./discovery-artifacts.js";
 import { preparedReleaseLogLines, prepareReleaseTree } from "./prepare-release.js";
 import { EXTENSION_INTEGRATOR_RELEASE_PATH } from "./extension-integration.js";
@@ -277,7 +277,7 @@ export async function readImageDiscovery(imageTag: string): Promise<ReleaseDisco
       eveInfo: typeof parsed.eveInfo === "string" ? parseEveInfoOutput(parsed.eveInfo) : null,
       resolvedEveVersion: parsed.resolvedEveVersion,
       schedulerDefinitions,
-      staticModelIds: staticModelIdsFromBuildOutput({
+      staticModels: staticModelsFromBuildOutput({
         compiledManifest:
           typeof parsed.compiledManifest === "string" ? parsed.compiledManifest : null,
         agentEntry: typeof parsed.agentEntry === "string" ? parsed.agentEntry : null,
@@ -559,7 +559,7 @@ export function createDockerAdapter(
           schedulerDefinitions: discovery.schedulerDefinitions,
           discovery,
           modelGatewayProvider: observerInjection.modelGateway.status === "injected",
-          staticModelIds: discovery.staticModelIds ?? null,
+          staticModels: discovery.staticModels ?? null,
           // Echo what release preparation actually injected — the source of
           // the Release's persisted workflow attestation.
           ...(observerInjection.workflowWorld && input.workflowWorld

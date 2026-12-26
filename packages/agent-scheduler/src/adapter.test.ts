@@ -1,7 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createServer } from "node:http";
 import net from "node:net";
-import { mkdtemp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -586,6 +586,36 @@ describe("injectExtensionSchedules", () => {
     expect(result.definitions.find(({ key }) => key === "crm__report")?.modulePath).toBe(
       "node_modules/@acme/crm/dist/extension/schedules/report.md",
     );
+  });
+
+  test("accepts the real path of an Extension source in a Release reached through a symlink", async () => {
+    const realDir = await realpath(
+      await fixture({
+        eveVersion: VERIFIED_EVE_VERSION,
+        files: {
+          "node_modules/@acme/crm/dist/extension/schedules/sync.mjs":
+            'export default { cron: "0 2 * * *", async run() {} };',
+        },
+      }),
+    );
+    const releaseDir = `${realDir}-linked`;
+    await symlink(realDir, releaseDir);
+    await injectSchedulerAdapter({ releaseDir });
+
+    const result = await injectExtensionSchedules({
+      releaseDir,
+      manifest: extensionDiscoveryManifest({
+        releaseDir: realDir,
+        extensionRoot: path.join(realDir, "node_modules/@acme/crm/dist/extension"),
+        schedules: ["schedules/sync.mjs"],
+      }),
+    });
+    expect(result.definitions).toEqual([
+      expect.objectContaining({
+        key: "crm__sync",
+        modulePath: "node_modules/@acme/crm/dist/extension/schedules/sync.mjs",
+      }),
+    ]);
   });
 
   test("rejects Extension source paths outside the disposable Release", async () => {
