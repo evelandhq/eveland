@@ -19,6 +19,7 @@ import {
   modelGatewayValidationLog,
   validateModelGatewayModels,
 } from "./model-gateway-validation.js";
+import { schedulesOutsideFiles } from "../runtime/discovery-artifacts.js";
 import { waitForOwnedHttpHealth } from "../runtime/health.js";
 import { createRuntimeAdapterFromEnv } from "../runtime/select.js";
 import { processSafeName } from "../runtime/types.js";
@@ -183,6 +184,22 @@ export async function handleBuildDeployJob(
       line: maskKnownSecrets(build.log.trim(), launchPrerequisites.secretValues),
     });
   }
+  // Nothing is recorded or started yet, so a build refused here is this job's
+  // to discard, as on a failed start.
+  const discardBuild = async () => {
+    await runtime.removeRelease?.(build.releaseRef).catch(() => undefined);
+    await rm(buildDir, { recursive: true, force: true }).catch(() => undefined);
+  };
+  const undispatched = schedulesOutsideFiles(
+    build.discovery?.eveInfo,
+    (build.schedulerDefinitions ?? []).map((definition) => definition.key),
+  );
+  if (undispatched.length > 0) {
+    await discardBuild();
+    throw new Error(
+      `Eveland runs only schedules that are files in agent/schedules/, so these would never run: ${undispatched.join(", ")}. Move each one out of agent.ts into a file of its own there.`,
+    );
+  }
   // Before anything is recorded or started: a key the gateway rejects, or a
   // model it explicitly does not offer this project's key, would fail every
   // turn. Only a Release carrying the injected provider calls the gateway at
@@ -198,10 +215,7 @@ export async function handleBuildDeployJob(
     await store.appendLog({ projectId: job.projectId, type: "build", line });
   }
   if (modelGatewayValidationFails(modelValidation)) {
-    // Nothing was recorded or started, so the built release is this job's to
-    // discard, as on a failed start.
-    await runtime.removeRelease?.(build.releaseRef).catch(() => undefined);
-    await rm(buildDir, { recursive: true, force: true }).catch(() => undefined);
+    await discardBuild();
     throw modelGatewayValidationError(modelValidation);
   }
   if (build.schedulerDefinitions) {

@@ -11,7 +11,7 @@ description: Schedule 发现与编译产物、Planner 与 ScheduleRun 状态机�
 
 - **语法支持**：五段式、分钟级的标准 Cron（如 `0 8 * * *`）。
 - **时区**：定时任务可以在 `defineSchedule` 或 Markdown frontmatter 里用 eve 的 `timezone` 指定一个 IANA 时区，平台按该时区的本地时钟解读 Cron：`cron: "0 13 * * *"` 加 `timezone: "America/Los_Angeles"` 在太平洋时间 13:00 运行，夏令时为 UTC 20:00，冬令时为 UTC 21:00。不写 `timezone` 时在任何主机上都按 UTC 运行（eve 自己在自托管服务器上会用进程时区）。时区名按规范形式存储（`"utc"` 存为 `"UTC"`）；`"+08:00"` 这样的偏移量或未知时区会让构建失败，且 `timezone` 必须是字符串字面量，平台才能在构建前读到它。跨夏令时切换时平台遵循 eve 自托管的规则：时钟跳过的本地时间在下一个有效本地时间运行（春季拨快那天 `30 2 * * *` 在 03:00 运行），时钟重复的本地时间只在第一次出现时运行一次。
-- **来源解析**：代码导入时自动扫描 `agent/schedules/` 下的定义，以及依赖扩展声明的 Extension Schedules。
+- **来源解析**：代码导入时自动扫描 `agent/schedules/` 下的定义，以及依赖扩展声明的 Extension Schedules。eve 从 1.26 起接受写在 `agent.ts` 里的 schedule，平台不会发现它们，含有它们的部署会失败。
 - **构建产物固化**：编译阶段生成独立的 `.eveland/scheduler/definitions.json` 产物，随不可变 Release 打包。每次代码导入生成不可变的 `ScheduleVersion`。
 
 ---

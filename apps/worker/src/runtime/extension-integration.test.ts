@@ -8,7 +8,11 @@ import { promisify } from "node:util";
 import { injectObserverHooks } from "@evelandhq/agent-observer";
 import { injectSchedulerAdapter, readSchedulerDefinitions } from "@evelandhq/agent-scheduler";
 import { afterEach, expect, test } from "vitest";
-import { staticModelsFromBuildOutput } from "./discovery-artifacts.js";
+import {
+  parseEveInfoOutput,
+  schedulesOutsideFiles,
+  staticModelsFromBuildOutput,
+} from "./discovery-artifacts.js";
 import { injectExtensionIntegrator } from "./extension-integration.js";
 import { injectSandboxModules } from "./sandbox-inject.js";
 import { resolveProviderDistDir } from "./select.js";
@@ -189,6 +193,11 @@ test("puts an installed Extension's directory-form subagents on the platform san
     cwd: extensionPackageRoot,
   });
   await writeConsumer(releaseDir, extensionPackageRoot);
+  await write(
+    releaseDir,
+    "agent/schedules/billing/sweep.md",
+    '---\ncron: "0 3 * * *"\n---\nSweep the ledger.\n',
+  );
 
   // The release tree's own slots, then the installed Extension, as a build runs them.
   await injectSandboxModules({ releaseDir, providerDistDir: resolveProviderDistDir() });
@@ -197,7 +206,18 @@ test("puts an installed Extension's directory-form subagents on the platform san
   const integratorPath = await injectExtensionIntegrator(releaseDir);
   await execFileAsync(process.execPath, [eveBin, "info", "--json"], { cwd: releaseDir });
   await execFileAsync(process.execPath, [integratorPath], { cwd: releaseDir });
-  await execFileAsync(process.execPath, [eveBin, "info", "--json"], { cwd: releaseDir });
+  const readSchedulesOutsideFiles = async () => {
+    const info = await execFileAsync(process.execPath, [eveBin, "info", "--json"], {
+      cwd: releaseDir,
+    });
+    const definitions = await readSchedulerDefinitions(releaseDir);
+    return schedulesOutsideFiles(
+      parseEveInfoOutput(info.stdout),
+      definitions!.map((definition) => definition.key),
+    );
+  };
+  // eve lists the schedule files, the Extension's included, and nothing else.
+  await expect(readSchedulesOutsideFiles()).resolves.toEqual([]);
 
   // The graph eve's agent entry exports as `agentEntryData` names, for every
   // directory-form agent, the module its sandbox comes from.
@@ -225,6 +245,14 @@ test("puts an installed Extension's directory-form subagents on the platform san
   // A file-form subagent is not an agent of its own in the graph, so eve
   // prepares no default sandbox for it.
   expect(nodeOf("crm__quick")).toBeUndefined();
+
+  // A schedule inside agent.ts has no file the platform scheduler would find.
+  await write(
+    releaseDir,
+    "agent/agent.ts",
+    'export default { model: "openai/gpt-6", schedules: { nightly: { cron: "0 2 * * *", markdown: "Report." } } };\n',
+  );
+  await expect(readSchedulesOutsideFiles()).resolves.toEqual(["nightly"]);
 }, 120_000);
 
 /**

@@ -11,7 +11,7 @@ This document defines the execution contract for Eveland as the sole production 
 
 - **Cron syntax**: Standard 5-field, minute-resolution cron (e.g. `0 8 * * *`).
 - **Timezone**: A schedule may set eve's `timezone` to an IANA name, in `defineSchedule` or in Markdown frontmatter, and the platform reads its cron on that zone's wall clock: `cron: "0 13 * * *"` with `timezone: "America/Los_Angeles"` runs at 13:00 Pacific, 20:00 UTC in summer and 21:00 UTC in winter. A schedule without `timezone` runs in UTC on every host (eve itself would use the process timezone on a self-hosted server). The name is stored in canonical form (`"utc"` becomes `"UTC"`); an offset such as `"+08:00"` or an unknown name fails the build, and `timezone` must be a string literal so the platform can read it before the build. Across daylight saving changes the platform follows eve's self-hosted rule: a local time the clock skips runs at the next valid local time (`30 2 * * *` runs at 03:00 on the spring-forward day), and a local time the clock repeats runs once, at its first occurrence.
-- **Discovery**: Automatically scans `agent/schedules/` during project import, alongside Extension Schedules declared in dependencies.
+- **Discovery**: Automatically scans `agent/schedules/` during project import, alongside Extension Schedules declared in dependencies. A schedule written inside `agent.ts`, which eve accepts from 1.26, is not discovered, and a deploy that has one fails.
 - **Immutable compilation**: Emits a validated `.eveland/scheduler/definitions.json` artifact bundled inside the immutable release, assigned an immutable `ScheduleVersion`.
 
 ---

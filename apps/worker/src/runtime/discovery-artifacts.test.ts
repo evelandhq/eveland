@@ -3,7 +3,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { unsupportedEveVersionMessage } from "@evelandhq/core/eve-compatibility";
-import { readReleaseDiscovery, readReleaseSchedulerDefinitions } from "./discovery-artifacts.js";
+import {
+  readReleaseDiscovery,
+  readReleaseSchedulerDefinitions,
+  schedulesOutsideFiles,
+} from "./discovery-artifacts.js";
 
 const roots: string[] = [];
 
@@ -111,4 +115,37 @@ test("fails the build when post-integration scheduler definitions are missing", 
   await expect(readReleaseSchedulerDefinitions(releaseDir)).rejects.toThrow(
     /required scheduler definitions/i,
   );
+});
+
+test.each([
+  {
+    case: "a schedule written inside agent.ts",
+    listed: ["sweep", "nightly"],
+    keys: ["billing/sweep"],
+    outside: ["nightly"],
+  },
+  {
+    case: "one that takes the key of a schedule file",
+    listed: ["sweep", "billing/sweep"],
+    keys: ["billing/sweep"],
+    outside: ["sweep"],
+  },
+  {
+    case: "none when eve names nested files by path (eve 1.20)",
+    listed: ["billing/sweep", "sweep"],
+    keys: ["billing/sweep", "sweep"],
+    outside: [],
+  },
+  {
+    case: "none when eve names nested files by file name (eve 1.28)",
+    listed: ["sweep", "crm__sync"],
+    keys: ["billing/sweep", "crm__nightly/sync"],
+    outside: [],
+  },
+])("finds $case", ({ listed, keys, outside }) => {
+  expect(schedulesOutsideFiles({ schedules: listed }, keys)).toEqual(outside);
+});
+
+test("finds no schedule outside files when eve info was not readable", () => {
+  expect(schedulesOutsideFiles(null, ["billing/sweep"])).toEqual([]);
 });

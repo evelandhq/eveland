@@ -113,6 +113,32 @@ export async function readReleaseSchedulerDefinitions(
   return definitions;
 }
 
+/**
+ * The schedules `eve info --json` lists that no schedule file accounts for:
+ * the ones written inside `agent.ts` (eve 1.26), named as eve names them.
+ *
+ * The platform scheduler dispatches the schedules it finds as files, whose
+ * keys are `definitionKeys`, and eve's own scheduler is off in a Deployment,
+ * so nothing would ever run these. eve names a file in a folder by its path
+ * or, in 1.28, by its file name, behind the mount's name for an Extension's.
+ */
+export function schedulesOutsideFiles(eveInfo: unknown, definitionKeys: string[]): string[] {
+  const listed = recordField(eveInfo, "schedules");
+  if (!Array.isArray(listed)) return [];
+  const names = listed.filter((name): name is string => typeof name === "string");
+  const take = (matches: (name: string) => boolean): boolean => {
+    const index = names.findIndex(matches);
+    if (index >= 0) names.splice(index, 1);
+    return index >= 0;
+  };
+  const renamed = definitionKeys.filter((key) => !take((name) => name === key));
+  for (const key of renamed) {
+    const file = path.posix.basename(key);
+    take((name) => name === file || name.endsWith(`__${file}`));
+  }
+  return names;
+}
+
 async function readResolvedEveVersion(releaseDir: string): Promise<string | null> {
   try {
     const pkg = JSON.parse(
