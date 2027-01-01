@@ -268,7 +268,7 @@ describe("processNextJob", () => {
                 releaseRef: "inline-schedule:image",
                 log: "",
                 schedulerDefinitions: [],
-                discovery: { eveInfo: { schedules: ["nightly"] }, resolvedEveVersion: "1.28.0" },
+                discovery: { eveInfo: { schedules: ["nightly"] }, resolvedEveVersion: "1.33.0" },
               };
             },
             async startProcess() {
