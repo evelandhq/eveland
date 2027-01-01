@@ -224,14 +224,20 @@ describe("Gateway", () => {
   });
 
   test("renews an activation lease while a response stream is active", async () => {
+    // The stream ends only once the lease was renewed, so the test does not
+    // depend on a timer firing within a fixed window.
+    let markRenewed = () => {};
+    const renewed = new Promise<void>((resolve) => {
+      markRenewed = resolve;
+    });
     const upstream = await startUpstream((_request, response) => {
       response.writeHead(200, { "content-type": "application/x-ndjson" });
       response.write(`${JSON.stringify({ type: "message.appended" })}\n`);
-      setTimeout(() => response.end(`${JSON.stringify({ type: "turn.completed" })}\n`), 30);
+      void renewed.then(() => response.end(`${JSON.stringify({ type: "turn.completed" })}\n`));
     });
     const activationClient = {
       activate: vi.fn(async () => ({ leaseId: "lease_stream", endpointPort: upstream.port })),
-      renew: vi.fn(async () => {}),
+      renew: vi.fn(async () => markRenewed()),
       release: vi.fn(async () => {}),
     };
     const app = createGatewayApp(
