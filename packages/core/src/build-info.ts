@@ -1,4 +1,4 @@
-export const EVELAND_VERSION = "2.9.0"; // x-release-please-version
+export const EVELAND_VERSION = "2.9.1"; // x-release-please-version
 
 export const evelandComponents = [
   "api",
