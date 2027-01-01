@@ -308,8 +308,8 @@ importers:
         specifier: ^2.0.2
         version: 2.0.2(eve@1.33.0(ai@7.1.20(zod@4.6.7))(next@16.5.1(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.16.9)(tsx@4.23.15)(yaml@2.9.1)))
       '@evelandhq/workflow-world':
-        specifier: ^2.4.0
-        version: 2.4.0(@cloudflare/workers-types@5.20261207.1)(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(postgres@4.3.0)(typescript@7.0.2)
+        specifier: ^2.4.1
+        version: 2.4.1(@cloudflare/workers-types@5.20261207.1)(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(postgres@4.3.0)(typescript@7.0.2)
       '@opentelemetry/api':
         specifier: ^1.10.0
         version: 1.10.0
@@ -357,8 +357,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/platform-observability
       '@evelandhq/workflow-world':
-        specifier: ^2.4.0
-        version: 2.4.0(@cloudflare/workers-types@5.20261207.1)(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(postgres@4.3.0)(typescript@7.0.2)
+        specifier: ^2.4.1
+        version: 2.4.1(@cloudflare/workers-types@5.20261207.1)(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(postgres@4.3.0)(typescript@7.0.2)
     devDependencies:
       vitest:
         specifier: ^5.1.2
@@ -1365,8 +1365,8 @@ packages:
     peerDependencies:
       eve: '>=1.0.0 <2.0.0-0'
 
-  '@evelandhq/workflow-world@2.4.0':
-    resolution: {integrity: sha512-YnXOq/Cd66AVyCZ5tnFJfommrCx2iziDuIZZ5OLc4yPwBn3feAtW6B0g7rz8N6r+DQv440hrE3KRxQqPpezVKw==}
+  '@evelandhq/workflow-world@2.4.1':
+    resolution: {integrity: sha512-W+s0oWamEk5jurbSWZTcJMmjEfeR2EGebGB359dIolxMsQEuSWKalE7QZ/kntAfzPszQIhIoSPtl3jLEVieojg==}
     engines: {node: '>=24.0.0'}
     hasBin: true
 
@@ -7449,7 +7449,7 @@ snapshots:
     dependencies:
       eve: 1.33.0(ai@7.1.20(zod@4.6.7))(next@16.5.1(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.16.9)(tsx@4.23.15)(yaml@2.9.1))
 
-  '@evelandhq/workflow-world@2.4.0(@cloudflare/workers-types@5.20261207.1)(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(postgres@4.3.0)(typescript@7.0.2)':
+  '@evelandhq/workflow-world@2.4.1(@cloudflare/workers-types@5.20261207.1)(@electric-sql/pglite@0.6.3)(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.9)(postgres@4.3.0)(typescript@7.0.2)':
     dependencies:
       '@workflow/errors': 5.3.3
       '@workflow/utils': 5.2.2
