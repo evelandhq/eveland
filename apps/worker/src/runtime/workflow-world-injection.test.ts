@@ -60,7 +60,7 @@ describe("the injected workflow-world config builds on the verified eve", () => 
   }, 120_000);
 });
 
-// eve 1.26 to 1.28 look a subagent's config up under the root's key when the
+// eve 1.26 to 1.33 look a subagent's config up under the root's key when the
 // subagent's own cannot be written as JSON (a model object, a function), so
 // with both named `agent.ts` the subagent silently runs the root's config.
 test("a subagent's authored model object is not replaced by the root's config", async () => {

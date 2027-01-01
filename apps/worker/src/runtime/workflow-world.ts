@@ -71,7 +71,7 @@ const agentConfigPattern = /^agent\.(?:cts|mts|cjs|mjs|ts|js)$/;
 /**
  * Not `agent.ts`, the name subagents give their own config. When a subagent's
  * config holds something eve cannot write as JSON (a model object, a function),
- * eve 1.26 to 1.28 fall back to the root's compiled config under the bare file
+ * eve 1.26 to 1.33 fall back to the root's compiled config under the bare file
  * name, and the subagent silently runs with the root's model and without its
  * own description. A root config under another name leaves nothing to find.
  */

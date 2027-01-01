@@ -105,7 +105,7 @@ function fakePlatform(options: {
 
     if (pathname === "/api/instance") {
       return json(200, {
-        eve: { supportedRange: ">=1.0.0 <1.29.0", verifiedVersion: "1.28.0" },
+        eve: { supportedRange: ">=1.0.0 <1.34.0", verifiedVersion: "1.33.0" },
       });
     }
     if (pathname === "/api/projects" && method === "GET") {
