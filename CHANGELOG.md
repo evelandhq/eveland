@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.9.0](https://github.com/evelandhq/eveland/compare/v2.8.0...v2.9.0) (2027-01-01)
+
+
+### Features
+
+* host eve 1.33 ([#746](https://github.com/evelandhq/eveland/issues/746)) ([c60454d](https://github.com/evelandhq/eveland/commit/c60454d40fb1e338341ba1e6beea618e366901e8))
+
 ## [2.8.0](https://github.com/evelandhq/eveland/compare/v2.7.0...v2.8.0) (2026-12-26)
 
 
